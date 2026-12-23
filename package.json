@@ -1,0 +1,31 @@
+{
+  "name": "twiggy-genie",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OmmPrakash-tech/twiggy-genie.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/OmmPrakash-tech/twiggy-genie/issues"
+  },
+  "homepage": "https://github.com/OmmPrakash-tech/twiggy-genie#readme",
+  "private": "true",
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "apps/mcp-server",
+    "packages/shared"
+  ]
+}
