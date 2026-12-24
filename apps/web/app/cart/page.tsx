@@ -146,7 +146,7 @@ export default function CartPage() {
 
         {/* Sidebar */}
         <aside className="hidden w-64 shrink-0 flex-col border-r border-white/10 bg-[#0d1016] p-6 lg:flex">
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/customer" className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 font-black text-black">
               T
             </div>
@@ -157,7 +157,7 @@ export default function CartPage() {
 
           <nav className="mt-14 space-y-2">
             <Link
-              href="/"
+              href="/customer"
               className="block rounded-xl px-4 py-3 text-sm text-gray-400 transition hover:bg-white/5 hover:text-white"
             >
               Discover
@@ -214,7 +214,7 @@ export default function CartPage() {
             </div>
 
             <Link
-              href="/"
+              href="/customer"
               className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-gray-300 transition hover:border-orange-500/40 hover:text-orange-400"
             >
               ← Continue exploring
@@ -249,7 +249,7 @@ export default function CartPage() {
                 </p>
 
                 <Link
-                  href="/"
+                  href="/customer"
                   className="premium-button mt-8 inline-flex rounded-xl px-7 py-3.5 text-sm font-bold"
                 >
                   Explore restaurants →

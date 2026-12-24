@@ -200,7 +200,7 @@ export default function AddressesPage() {
         <header className="mb-10 flex flex-wrap items-center justify-between gap-4">
           <div>
             <button
-              onClick={() => router.push("/")}
+              onClick={() => router.push("/customer")}
               className="mb-5 text-sm text-slate-400 transition hover:text-white"
             >
               ← Back to dashboard

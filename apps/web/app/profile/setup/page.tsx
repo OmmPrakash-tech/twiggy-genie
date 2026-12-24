@@ -157,7 +157,7 @@ export default function ProfileSetupPage() {
 
       setSuccess("Your preferences have been saved.");
 
-      router.replace("/");
+      router.replace("/customer");
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -188,7 +188,7 @@ export default function ProfileSetupPage() {
 
         {/* Header */}
         <header className="flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/customer" className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 font-black text-black">
               T
             </div>
@@ -199,7 +199,7 @@ export default function ProfileSetupPage() {
           </Link>
 
           <Link
-            href="/"
+            href="/customer"
             className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-gray-400 transition hover:border-orange-500/40 hover:text-orange-400"
           >
             ← Back to home

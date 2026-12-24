@@ -172,4 +172,13 @@ export function registerCatalogTools(
     async () => commerceApiRequest("/api/cart", accessToken),
     accessToken,
   );
+
+  registerReadTool(
+    server,
+    "view_cart",
+    "View the authenticated user's current shopping cart, including items, quantities and totals.",
+    {},
+    async () => commerceApiRequest("/api/cart", accessToken),
+    accessToken,
+  );
 }

@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "../../components/providers/auth-provider";
 import { ApiError } from "../../lib/api";
-import { sendChatMessage } from "../../lib/agent";
+import { sendChatMessage, type AgentDish } from "../../lib/agent";
+import { addCartItem } from "../../lib/cart";
 
 type Message = {
   id: number;
   role: "assistant" | "user";
   text: string;
+  dishes?: AgentDish[];
 };
 
 const WELCOME_MESSAGE =
@@ -22,6 +24,135 @@ const SUGGESTED_PROMPTS = [
   "What should I eat if I want something spicy?",
   "Suggest a quick meal under ₹300",
 ];
+
+function DishRecommendationCard({
+  dish,
+  token,
+}: {
+  dish: AgentDish;
+  token: string;
+}) {
+  const [isAdding, setIsAdding] = useState(false);
+  const [isAdded, setIsAdded] = useState(false);
+  const [cartError, setCartError] = useState("");
+
+  async function handleAddToCart() {
+    if (isAdding || isAdded || !dish.isAvailable || !dish.restaurant.isOpen) {
+      return;
+    }
+
+    setIsAdding(true);
+    setCartError("");
+
+    try {
+      await addCartItem(dish.id, 1, token);
+      setIsAdded(true);
+    } catch (error) {
+      setCartError(
+        error instanceof Error ? error.message : "Could not add this dish.",
+      );
+    } finally {
+      setIsAdding(false);
+    }
+  }
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-white/10 bg-[#151922]">
+      <div className="flex h-28 items-center justify-center border-b border-white/[0.06] bg-gradient-to-br from-orange-500/10 via-[#191d27] to-[#25202a]">
+        <span className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">
+          Twiggy Genie · Menu item
+        </span>
+      </div>
+
+      <div className="space-y-3 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-semibold text-white">{dish.name}</h3>
+            <Link
+              href={`/restaurants/${encodeURIComponent(dish.restaurant.id)}`}
+              className="mt-1 inline-block text-xs text-gray-400 transition hover:text-orange-300"
+            >
+              {dish.restaurant.name} · {dish.restaurant.city}
+            </Link>
+          </div>
+
+          <span className="shrink-0 rounded-lg bg-white/[0.06] px-2 py-1 text-sm font-bold text-orange-300">
+            ₹{Number(dish.price).toLocaleString("en-IN")}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2 text-[11px] text-gray-400">
+          <span className="rounded-md bg-white/[0.05] px-2 py-1">
+            {dish.vegType === "veg"
+              ? "Vegetarian"
+              : dish.vegType === "egg"
+                ? "Contains egg"
+                : "Non-vegetarian"}
+          </span>
+
+          {dish.jainFriendly && (
+            <span className="rounded-md bg-white/[0.05] px-2 py-1">
+              Jain-friendly
+            </span>
+          )}
+
+          <span className="rounded-md bg-white/[0.05] px-2 py-1">
+            ★ {Number(dish.rating).toFixed(1)}
+          </span>
+
+          <span className="rounded-md bg-white/[0.05] px-2 py-1">
+            {dish.prepMinutes} min
+          </span>
+
+          <span className="rounded-md bg-white/[0.05] px-2 py-1">
+            Spice {dish.spiceLevel}/5
+          </span>
+        </div>
+
+        {dish.allergens.length > 0 && (
+          <p className="text-xs text-amber-300">
+            Allergens: {dish.allergens.map((item) => item.allergen).join(", ")}
+          </p>
+        )}
+
+        {cartError && (
+          <p role="alert" className="text-xs text-red-400">
+            {cartError}
+          </p>
+        )}
+
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            disabled={
+              isAdding ||
+              isAdded ||
+              !dish.isAvailable ||
+              !dish.restaurant.isOpen
+            }
+            className="flex-1 rounded-xl bg-orange-500 px-3 py-2.5 text-xs font-bold text-black transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isAdding
+              ? "Adding..."
+              : isAdded
+                ? "Added to cart"
+                : !dish.isAvailable || !dish.restaurant.isOpen
+                  ? "Unavailable"
+                  : "Add to cart"}
+          </button>
+
+          <Link
+            href="/cart"
+            className="rounded-xl border border-white/10 px-3 py-2.5 text-xs font-semibold text-gray-300 transition hover:border-orange-400/40 hover:text-orange-300"
+          >
+            Cart
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export default function AssistantPage() {
   const router = useRouter();
@@ -94,6 +225,7 @@ export default function AssistantPage() {
           id: assistantMessageId,
           role: "assistant",
           text: response.text,
+          dishes: response.recommendations?.dishes ?? [],
         },
       ]);
     } catch (err) {
@@ -124,7 +256,7 @@ export default function AssistantPage() {
     <main className="min-h-screen bg-[#090b0f] text-white">
       <div className="flex min-h-screen">
         <aside className="hidden w-72 shrink-0 flex-col border-r border-white/10 bg-[#0d1016] p-6 lg:flex">
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/customer" className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 font-black text-black">
               T
             </span>
@@ -148,7 +280,7 @@ export default function AssistantPage() {
             </p>
             <nav className="space-y-1">
               <Link
-                href="/"
+                href="/customer"
                 className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-gray-400 transition hover:bg-white/5 hover:text-white"
               >
                 <span aria-hidden="true">⌂</span> Discover
@@ -186,7 +318,7 @@ export default function AssistantPage() {
         <section className="flex min-h-screen min-w-0 flex-1 flex-col">
           <header className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4 sm:px-8">
             <div className="flex items-center gap-3">
-              <Link href="/" className="text-lg font-bold lg:hidden">
+              <Link href="/customer" className="text-lg font-bold lg:hidden">
                 Twiggy <span className="text-orange-400">Genie</span>
               </Link>
               <div className="hidden lg:block">
@@ -259,7 +391,23 @@ export default function AssistantPage() {
                           : "rounded-tl-md border border-white/[0.07] bg-[#141820] text-gray-200"
                       }`}
                     >
-                      {message.text}
+                      <>
+                        {message.text}
+
+                        {message.role === "assistant" &&
+                          message.dishes &&
+                          message.dishes.length > 0 && (
+                            <div className="mt-4 grid w-full min-w-0 gap-3 sm:grid-cols-2">
+                              {message.dishes.map((dish) => (
+                                <DishRecommendationCard
+                                  key={dish.id}
+                                  dish={dish}
+                                  token={token}
+                                />
+                              ))}
+                            </div>
+                          )}
+                      </>
                     </div>
                     {message.role === "user" && (
                       <div

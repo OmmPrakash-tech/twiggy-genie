@@ -172,7 +172,7 @@ export default function CheckoutPage() {
             </Link>
 
             <Link
-              href="/"
+              href="/customer"
               className="flex-1 rounded-xl border border-white/10 px-5 py-3 font-semibold hover:bg-white/5"
             >
               Continue browsing

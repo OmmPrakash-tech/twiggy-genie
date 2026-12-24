@@ -9,6 +9,7 @@ import restaurantRoutes from "./modules/catalog/restaurant.routes.js";
 import dishRoutes from "./modules/catalog/dish.routes.js";
 import cartRoutes from "./modules/cart/cart.routes.js";
 import orderRoutes from "./modules/orders/order.routes.js";
+import { startOrderLifecycleSimulator } from "./modules/orders/order-lifecycle.service.js";
 import agentRoutes from "./modules/agent/agent.routes.js";
 
 const app = express();
@@ -77,6 +78,8 @@ app.get("/health", async (_req, res) => {
     });
   }
 });
+
+startOrderLifecycleSimulator();
 
 app.listen(env.PORT, () => {
   console.log(`Twiggy Genie API running on port ${env.PORT}`);

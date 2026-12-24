@@ -152,4 +152,42 @@ export function registerOrderTools(
         },
       ),
   );
+
+  // Required compatibility tool: place_order
+  registerOrderTool(
+    server,
+    "place_order",
+    "Place an order only after the user explicitly approves the exact order preview. Requires a valid, unexpired confirmation ID and token returned by preview_order.",
+    {
+      confirmationId: z.string().uuid(),
+      confirmationToken: z.string().min(32).max(200),
+    },
+    async ({ confirmationId, confirmationToken }) =>
+      commerceApiRequest(
+        "/api/orders/confirm",
+        accessToken,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            confirmationId,
+            confirmationToken,
+          }),
+        },
+      ),
+  );
+
+  // Required compatibility tool: track_order
+  registerOrderTool(
+    server,
+    "track_order",
+    "Track an order belonging to the authenticated user and retrieve its current status and status events.",
+    {
+      orderId: z.string().uuid(),
+    },
+    async ({ orderId }) =>
+      commerceApiRequest(
+        `/api/orders/${encodeURIComponent(orderId)}`,
+        accessToken,
+      ),
+  );
 }

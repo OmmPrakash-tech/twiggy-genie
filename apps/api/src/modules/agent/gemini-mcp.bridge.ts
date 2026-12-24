@@ -12,6 +12,7 @@ const MAX_GEMINI_ATTEMPTS = 3;
 
 const BLOCKED_TOOLS = new Set([
   "confirm_order",
+  "place_order",
   "cancel_order",
 ]);
 
@@ -170,6 +171,38 @@ async function createGeminiInteraction(
   );
 }
 
+type CatalogRecommendations = {
+  dishes: unknown[];
+  restaurants: unknown[];
+  appliedFilters: unknown;
+};
+
+function extractCatalogData(content: unknown): unknown {
+  if (!Array.isArray(content)) return null;
+
+  const textBlock = content.find(
+    (item) =>
+      typeof item === "object" &&
+      item !== null &&
+      "type" in item &&
+      item.type === "text" &&
+      "text" in item &&
+      typeof item.text === "string",
+  );
+
+  if (!textBlock || !("text" in textBlock)) return null;
+
+  try {
+    return JSON.parse(textBlock.text);
+  } catch {
+    return null;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export async function runGeminiMcpTurn(
   accessToken: string,
   userMessage: string,
@@ -207,6 +240,12 @@ export async function runGeminiMcpTurn(
         : {}),
     });
 
+    const recommendations: CatalogRecommendations = {
+      dishes: [],
+      restaurants: [],
+      appliedFilters: null,
+    };
+
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const functionCalls = (interaction.steps ?? []).filter(
         (step) => step.type === "function_call",
@@ -216,6 +255,7 @@ export async function runGeminiMcpTurn(
         return {
           text: interaction.output_text ?? "",
           interactionId: interaction.id,
+          recommendations,
         };
       }
 
@@ -259,6 +299,34 @@ export async function runGeminiMcpTurn(
             name: call.name,
             arguments: call.arguments,
           });
+
+          if (!result.isError) {
+            if (
+              call.name === "search_dishes" ||
+              call.name === "search_restaurants"
+            ) {
+              const parsedResult = extractCatalogData(result.content);
+
+              if (isRecord(parsedResult) && isRecord(parsedResult.data)) {
+                const data = parsedResult.data;
+
+                if (call.name === "search_dishes") {
+                  if (Array.isArray(data.dishes)) {
+                    recommendations.dishes = data.dishes;
+                  }
+
+                  recommendations.appliedFilters =
+                    data.appliedFilters ?? null;
+                }
+
+                if (call.name === "search_restaurants") {
+                  if (Array.isArray(data.restaurants)) {
+                    recommendations.restaurants = data.restaurants;
+                  }
+                }
+              }
+            }
+          }
 
           functionResults.push({
             type: "function_result" as const,

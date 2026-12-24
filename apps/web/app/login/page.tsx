@@ -29,7 +29,7 @@ export default function LoginPage() {
 
     try {
       await signIn({ email: email.trim(), password });
-      router.replace("/");
+      router.replace("/customer");
     } catch (err) {
       setError(
         err instanceof ApiError

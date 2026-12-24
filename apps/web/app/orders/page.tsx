@@ -181,7 +181,7 @@ export default function OrdersPage() {
 
         {/* Header */}
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/customer" className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 font-black text-black">
               T
             </div>
@@ -191,7 +191,7 @@ export default function OrdersPage() {
           </Link>
 
           <Link
-            href="/"
+            href="/customer"
             className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-gray-400 transition hover:border-orange-500/40 hover:text-orange-400"
           >
             ← Discover food
@@ -279,7 +279,7 @@ export default function OrdersPage() {
               </p>
 
               <Link
-                href="/"
+                href="/customer"
                 className="mt-7 inline-flex rounded-xl bg-orange-500 px-6 py-3 text-sm font-bold text-black transition hover:bg-orange-400"
               >
                 Explore restaurants →

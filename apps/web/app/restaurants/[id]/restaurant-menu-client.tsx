@@ -151,7 +151,7 @@ export default function RestaurantMenuClient({
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <header className="mb-8 flex items-center justify-between gap-4">
           <Link
-            href="/"
+            href="/customer"
             className="text-sm font-medium text-gray-400 transition hover:text-white"
           >
             ← Back to restaurants
