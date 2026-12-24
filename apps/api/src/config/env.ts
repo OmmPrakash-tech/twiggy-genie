@@ -13,6 +13,12 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.coerce.number().int().positive().default(3600),
 
   DATABASE_URL: z.string().url(),
+
+  GEMINI_API_KEY: z.string().min(1, "GEMINI_API_KEY is required"),
+
+  GEMINI_MODEL: z.string().min(1).default("gemini-4-hydrogen"),
+
+  MCP_SERVER_URL: z.string().url(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

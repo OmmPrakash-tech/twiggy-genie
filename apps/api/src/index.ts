@@ -9,11 +9,43 @@ import restaurantRoutes from "./modules/catalog/restaurant.routes.js";
 import dishRoutes from "./modules/catalog/dish.routes.js";
 import cartRoutes from "./modules/cart/cart.routes.js";
 import orderRoutes from "./modules/orders/order.routes.js";
+import agentRoutes from "./modules/agent/agent.routes.js";
 
 const app = express();
 
+const allowedOrigins = new Set([
+  "http://localhost:3000",
+]);
+
 app.disable("x-powered-by");
+
+// CORS middleware must run before API routes.
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+  }
+
+  res.setHeader("Vary", "Origin");
+  res.setHeader(
+    "Access-Control-Allow-Methods",
+    "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+  );
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization",
+  );
+
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+
+  next();
+});
+
 app.use(express.json());
+
 app.use("/api/auth", authRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/eval", evalRoutes);
@@ -22,6 +54,7 @@ app.use("/api/restaurants", restaurantRoutes);
 app.use("/api/dishes", dishRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/agent", agentRoutes);
 
 app.get("/health", async (_req, res) => {
   try {

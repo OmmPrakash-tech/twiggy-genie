@@ -131,26 +131,25 @@ router.get("/", async (req, res) => {
         },
       }),
 
-      ...(city || cuisine
-        ? {
-            restaurant: {
-              is: {
-                ...(city && {
-                  city: {
-                    equals: city,
-                    mode: "insensitive" as const,
-                  },
-                }),
-                ...(cuisine && {
-                  cuisine: {
-                    equals: cuisine,
-                    mode: "insensitive" as const,
-                  },
-                }),
-              },
+      restaurant: {
+        is: {
+          isOpen: true,
+
+          ...(city && {
+            city: {
+              equals: city,
+              mode: "insensitive" as const,
             },
-          }
-        : {}),
+          }),
+
+          ...(cuisine && {
+            cuisine: {
+              equals: cuisine,
+              mode: "insensitive" as const,
+            },
+          }),
+        },
+      },
     };
 
     const orderBy =

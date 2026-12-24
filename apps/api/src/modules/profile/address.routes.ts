@@ -92,6 +92,9 @@ router.post("/", authenticate, async (req, res) => {
           isDefault: shouldBeDefault,
         },
       });
+    }, {
+      maxWait: 10000,
+      timeout: 20000,
     });
 
     return res.status(201).json({
