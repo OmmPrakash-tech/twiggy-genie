@@ -194,4 +194,46 @@ describe("Order MCP tools", () => {
     expect(result.isError).toBe(true);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("propagates Commerce API authentication failures through MCP", async () => {
+    await setup();
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: false,
+          error: {
+            code: "UNAUTHORIZED",
+            message: "Invalid or expired access token",
+          },
+        }),
+        { status: 401 },
+      ),
+    );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await client.callTool({
+      name: "get_orders",
+      arguments: { page: 1, limit: 10 },
+    });
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+
+    const [, options] = fetchMock.mock.calls[0];
+
+    expect(options.headers.get("Authorization")).toBe(
+      "Bearer test-access-token",
+    );
+
+    expect(result.isError).toBe(true);
+
+    const responseText = result.content
+      .filter((item) => item.type === "text")
+      .map((item) => item.text)
+      .join("\n");
+
+    expect(responseText).toContain("UNAUTHORIZED");
+    expect(responseText).toContain("Invalid or expired access token");
+  });
 });

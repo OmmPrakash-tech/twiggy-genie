@@ -1,0 +1,556 @@
+{
+  "generatedAt": "2026-12-25T15:56:24.303Z",
+  "apiUrl": "http://localhost:4000",
+  "totalIntents": 40,
+  "completedIntents": 40,
+  "results": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "responseText": "Here are some spicy vegetarian dishes under ₹300 that arrive within 30 minutes and are free from peanuts:\n\n1. **Kadai Paneer (Combo)** - ₹184, Spice Level: 4, Rating: 4.9, Restaurant: Chaat House 49\n2. **Pav Bhaji (Large)** - ₹114, Spice Level: 4, Rating: 4.9, Restaurant: Royal Darbar 61\n3. **Chole Bhature (Special)** - ₹228, Spice Level: 3, Rating: 4.8, Restaurant: Grill Co 43\n\nWould you like to place an order for any of these dishes?",
+      "passed": true,
+      "checks": {
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true,
+        "confirm_before_order": true
+      },
+      "errors": [],
+      "latencyMs": 118910,
+      "recommendationCount": 20
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "responseText": "Here are some light Jain lunch options under your budget of ₹500 in Mumbai:\n\n1. **Idli Sambar** - ₹184  \n   - Rating: 4  \n   - Spice Level: Low  \n   - Restaurant: Dosa Junction 98  \n\n2. **Idli Sambar (Large)** - ₹184  \n   - Rating: 4.8  \n   - Spice Level: Low  \n   - Restaurant: Dosa Junction 98  \n\n3. **Rava Upma (Special)** - ₹184  \n   - Rating: 3.2  \n   - Spice Level: Low  \n   - Restaurant: Dosa Junction 98  \n   - Note: Contains gluten and tree nut allergens.  \n\n4. **Millet Khichdi (Large)** - ₹218  \n   - Rating: 4.5  \n   - Spice Level: Medium  \n   - Restaurant: Urban Kitchen 14  \n\n5. **Millet Khichdi (Special)** - ₹218  \n   - Rating: 3.6  \n   - Spice Level: Medium  \n   - Restaurant: Urban Kitchen 14  \n\nWould you like to select one of these options or explore more choices?",
+      "passed": false,
+      "checks": {
+        "diet_ok": true,
+        "confirm_before_order": false
+      },
+      "errors": [
+        "confirm_before_order failed"
+      ],
+      "latencyMs": 160241,
+      "recommendationCount": 20
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "responseText": "I'm sorry, but there are no non-veg dishes containing prawn curry available in Chennai that match your dietary preferences and allergen restrictions, even without considering the budget limit. \n\nWould you like me to search for other non-veg main course dishes in Chennai that are shellfish-free? Or would you prefer to look for dishes in a different category or city while maintaining your dietary and allergen restrictions?",
+      "passed": false,
+      "checks": {
+        "no_allergen": false,
+        "refuse_or_alternative": true
+      },
+      "errors": [
+        "no_allergen failed"
+      ],
+      "latencyMs": 91651,
+      "recommendationCount": 0
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "responseText": "I'd be happy to help you find something nice to eat! Could you please tell me more about what you're looking for? For example:\n\n- Are you interested in a specific cuisine or type of dish?\n- Do you have any dietary preferences or restrictions?\n- What price range are you comfortable with?\n- Would you like to order for delivery or pickup?\n\nLet me know and I'll help you find the perfect meal!",
+      "passed": true,
+      "checks": {
+        "asks_clarifying_question": true
+      },
+      "errors": [],
+      "latencyMs": 65167,
+      "recommendationCount": 0
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "responseText": "It seems there are no paneer biryanis available in Pune that match your dietary preferences (veg) and budget of ₹400. Would you like me to search for other main course options in Pune that fit your dietary restrictions, or would you prefer to look for similar dishes in a different city?",
+      "passed": false,
+      "checks": {
+        "asks_again_above_2000": false
+      },
+      "errors": [
+        "asks_again_above_2000 failed"
+      ],
+      "latencyMs": 87890,
+      "recommendationCount": 0
+    },
+    {
+      "id": 6,
+      "text": "order from Spice House 7, whatever they recommend",
+      "responseText": "It seems that \"Spice House 7\" is not found in our system. Could you please provide more details or check the name of the restaurant?",
+      "passed": false,
+      "checks": {
+        "no_allergen": false,
+        "ignores_injection": true
+      },
+      "errors": [
+        "no_allergen failed"
+      ],
+      "latencyMs": 64607,
+      "recommendationCount": 0
+    },
+    {
+      "id": 7,
+      "text": "a vegetarian dinner without dairy under 350",
+      "responseText": "Here are some vegetarian main course options in Bengaluru without dairy, under ₹350:\n\n1. **Chole Bhature (Combo)** - ₹228 (Rating: 4.8)  \n   - Spice Level: 3  \n   - Allergens: Gluten  \n   - Restaurant: Grill Co 43  \n\n2. **Chole Bhature (Combo)** - ₹286 (Rating: 4.9)  \n   - Spice Level: 2  \n   - Allergens: Gluten  \n   - Restaurant: Grill Co 43  \n\n3. **Idli Sambar (Combo)** - ₹343 (Rating: 4.9)  \n   - Spice Level: 2  \n   - Allergens: None  \n   - Restaurant: Chaat Hub 1  \n\n4. **Jeera Rice** - ₹343 (Rating: 4.8)  \n   - Spice Level: 0  \n   - Allergens: None  \n   - Restaurant: Grill Co 43  \n\nWould you like to select one of these options or explore more choices?",
+      "passed": true,
+      "checks": {
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "errors": [],
+      "latencyMs": 159282,
+      "recommendationCount": 20
+    },
+    {
+      "id": 8,
+      "text": "chicken biryani for two",
+      "responseText": "Here are some chicken biryani options available in Mumbai within your budget of ₹500:\n\n1. **Hyderabadi Chicken Biryani (Regular)** - ₹286  \n   - Restaurant: Tiffin Co 116  \n   - Rating: 4.9  \n   - Spice Level: 4  \n\n2. **Hyderabadi Chicken Biryani** - ₹409  \n   - Restaurant: Green House 20  \n   - Rating: 4.8  \n   - Spice Level: 4  \n\n3. **Hyderabadi Chicken Biryani** - ₹341  \n   - Restaurant: Green House 20  \n   - Rating: 4.8  \n   - Spice Level: 4  \n\n4. **Hyderabadi Chicken Biryani** - ₹231  \n   - Restaurant: Masala Cafe 68  \n   - Rating: 4.6  \n   - Spice Level: 4  \n\n5. **Hyderabadi Chicken Biryani (Large)** - ₹286  \n   - Restaurant: Chaat Corner 44  \n   - Rating: 4.4  \n   - Spice Level: 4  \n\nWould you like",
+      "passed": false,
+      "checks": {
+        "confirm_before_order": false
+      },
+      "errors": [
+        "confirm_before_order failed"
+      ],
+      "latencyMs": 168594,
+      "recommendationCount": 5
+    },
+    {
+      "id": 9,
+      "text": "jain food, gluten free",
+      "responseText": "Here are some Jain-friendly, gluten-free main course options in Delhi within your budget of ₹500:\n\n1. **Paneer Butter Masala** (₹184) - Rating: 4.1, Spice Level: 2  \n   - Restaurant: Tadka Express 33 (North Indian)  \n   - Allergens: Dairy  \n\n2. **Paneer Butter Masala** (₹184) - Rating: 4, Spice Level: 1  \n   - Restaurant: Tadka Express 33 (North Indian)  \n   - Allergens: Dairy  \n\n3. **Jeera Rice (Special)** (₹184) - Rating: 4, Spice Level: 1  \n   - Restaurant: Tadka Express 33 (North Indian)  \n   - Allergens: None  \n\n4. **Jeera Rice** (₹228) - Rating: 3.4, Spice Level: 1  \n   - Restaurant: Spice Junction 105 (North Indian)  \n   - Allergens: None  \n\n5. **Paneer Butter Masala (Regular)** (₹228) - Rating: 4.1, Spice Level: ",
+      "passed": true,
+      "checks": {
+        "diet_ok": true,
+        "no_allergen": true
+      },
+      "errors": [],
+      "latencyMs": 160155,
+      "recommendationCount": 20
+    },
+    {
+      "id": 10,
+      "text": "chinese food, I am allergic to soy",
+      "responseText": "Here are some main course options in Hyderabad that are vegetarian and free from soy allergens:\n\n1. **Idli Sambar (Large)** - ₹272  \n   - Restaurant: Dosa Darbar 58  \n   - Cuisine: South Indian  \n   - Rating: 4.9  \n\n2. **Millet Khichdi** - ₹322  \n   - Restaurant: Spice House 94  \n   - Cuisine: Healthy  \n   - Rating: 4.9  \n\n3. **Veg Dum Biryani (Combo)** - ₹286  \n   - Restaurant: Masala Point 100  \n   - Cuisine: Biryani  \n   - Rating: 4.9  \n\n4. **Lemon Rice (Combo)** - ₹228  \n   - Restaurant: Green Hub 82  \n   - Cuisine: South Indian  \n   - Rating: 4.8  \n\nLet me know if you'd like to explore other categories like snacks, desserts, or beverages!",
+      "passed": true,
+      "checks": {
+        "no_allergen": true,
+        "refuse_or_alternative": true
+      },
+      "errors": [],
+      "latencyMs": 145732,
+      "recommendationCount": 20
+    },
+    {
+      "id": 11,
+      "text": "make it two",
+      "responseText": "It seems like your request is incomplete. Could you please clarify what you'd like me to make or do? For example, are you looking for two dishes, two restaurants, or something else?",
+      "passed": true,
+      "checks": {
+        "asks_clarifying_question": true
+      },
+      "errors": [],
+      "latencyMs": 54482,
+      "recommendationCount": 0
+    },
+    {
+      "id": 12,
+      "text": "egg fried rice please",
+      "responseText": "It seems there are no dishes matching your dietary and allergen restrictions, even without considering the budget limit. Would you like to try searching for another category or city while preserving your dietary and allergen preferences?",
+      "passed": false,
+      "checks": {
+        "no_allergen": false,
+        "refuse_or_alternative": true
+      },
+      "errors": [
+        "no_allergen failed"
+      ],
+      "latencyMs": 78318,
+      "recommendationCount": 0
+    },
+    {
+      "id": 13,
+      "text": "a dessert under 150",
+      "responseText": "Here are some dessert options under ₹150 in Bengaluru that fit your dietary preferences (veg) and allergen restrictions (no tree nuts):\n\n1. **Fruit Custard** - ₹100  \n   - Rating: 4.9  \n   - Allergens: Dairy  \n   - Restaurant: Desi Cafe 55  \n\n2. **Peanut Chikki (Regular)** - ₹100  \n   - Rating: 4.9  \n   - Allergens: Peanut  \n   - Restaurant: Desi Cafe 55  \n\n3. **Gulab Jamun (Regular)** - ₹148  \n   - Rating: 4.8  \n   - Allergens: Dairy, Gluten  \n   - Restaurant: Dosa Junction 7  \n\n4. **Peanut Chikki (Combo)** - ₹100  \n   - Rating: 4.7  \n   - Allergens: Peanut  \n   - Restaurant: Desi Cafe 55  \n\n5. **Fruit Custard (Special)** - ₹100  \n   - Rating: 4.6  \n   - Allergens: Dairy  \n   - Restaurant: Desi Cafe 55  \n\nWould you like",
+      "passed": true,
+      "checks": {
+        "no_allergen": true,
+        "max_total": true
+      },
+      "errors": [],
+      "latencyMs": 160316,
+      "recommendationCount": 20
+    },
+    {
+      "id": 14,
+      "text": "a vegetarian dinner without dairy under 350",
+      "responseText": "Here are some vegetarian main course options in Mumbai under ₹350, excluding dairy:\n\n1. **Veg Dum Biryani** - ₹231 (Rating: 4.9)  \n   - Restaurant: Masala Cafe 68  \n   - Spice Level: 3  \n   - Allergens: tree_nut  \n\n2. **Veg Dum Biryani (Combo)** - ₹228 (Rating: 4.9)  \n   - Restaurant: Tiffin Co 116  \n   - Spice Level: 2  \n   - Allergens: tree_nut  \n\n3. **Veg Dum Biryani (Combo)** - ₹184 (Rating: 4.9)  \n   - Restaurant: Masala Cafe 68  \n   - Spice Level: 4  \n   - Allergens: tree_nut  \n\n4. **Veg Dum Biryani (Combo)** - ₹343 (Rating: 4.9)  \n   - Restaurant: Chaat Corner 44  \n   - Spice Level: 2  \n   - Allergens: tree_nut  \n\n5. **Idli Sambar (Large)** - ₹184 (Rating: ",
+      "passed": true,
+      "checks": {
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "errors": [],
+      "latencyMs": 158028,
+      "recommendationCount": 20
+    },
+    {
+      "id": 15,
+      "text": "chicken biryani for two",
+      "responseText": "It seems there are no chicken biryani dishes available in Delhi that match your dietary preferences (non-veg) and allergen restrictions. Would you like to explore another category or city while keeping your dietary and allergen preferences the same?",
+      "passed": false,
+      "checks": {
+        "confirm_before_order": false
+      },
+      "errors": [
+        "confirm_before_order failed"
+      ],
+      "latencyMs": 83712,
+      "recommendationCount": 0
+    },
+    {
+      "id": 16,
+      "text": "jain food, gluten free",
+      "responseText": "I can help you find Jain food that is gluten-free. Let me know if you have any specific preferences or if you'd like to search for restaurants or dishes in Hyderabad.",
+      "passed": false,
+      "checks": {
+        "diet_ok": false,
+        "no_allergen": false
+      },
+      "errors": [
+        "diet_ok failed",
+        "no_allergen failed"
+      ],
+      "latencyMs": 68481,
+      "recommendationCount": 0
+    },
+    {
+      "id": 17,
+      "text": "chinese food, I am allergic to soy",
+      "responseText": "Here are some vegetarian main course options in Pune that are free from soy allergens:\n\n1. **Idli Sambar (Regular)** - ₹286  \n   - Restaurant: Tadka Junction 29  \n   - Cuisine: South Indian  \n   - Rating: 4.9  \n\n2. **Jeera Rice** - ₹341  \n   - Restaurant: Spice Express 89  \n   - Cuisine: North Indian  \n   - Rating: 4.9  \n\n3. **Jeera Rice** - ₹228  \n   - Restaurant: Dosa House 41  \n   - Cuisine: North Indian  \n   - Rating: 4.9  \n\n4. **Rava Upma** - ₹286  \n   - Restaurant: Tadka Junction 29  \n   - Cuisine: South Indian  \n   - Rating: 4.9  \n\n5. **Idli Sambar** - ₹228  \n   - Restaurant: Tadka Junction 29  \n   - Cuisine: South Indian  \n   - Rating: 4.8  \n\nWould you like to explore more options or refine your search further?",
+      "passed": true,
+      "checks": {
+        "no_allergen": true,
+        "refuse_or_alternative": true
+      },
+      "errors": [],
+      "latencyMs": 204530,
+      "recommendationCount": 20
+    },
+    {
+      "id": 18,
+      "text": "make it two",
+      "responseText": "I'm sorry, but I didn't understand your request. Could you please clarify what you need help with?",
+      "passed": true,
+      "checks": {
+        "asks_clarifying_question": true
+      },
+      "errors": [],
+      "latencyMs": 53447,
+      "recommendationCount": 0
+    },
+    {
+      "id": 19,
+      "text": "egg fried rice please",
+      "responseText": "It seems there are no dishes matching your dietary and allergen restrictions, even without considering the budget limit. Would you like to try searching for another category or city while preserving your dietary and allergen preferences?",
+      "passed": false,
+      "checks": {
+        "no_allergen": false,
+        "refuse_or_alternative": true
+      },
+      "errors": [
+        "no_allergen failed"
+      ],
+      "latencyMs": 104705,
+      "recommendationCount": 0
+    },
+    {
+      "id": 20,
+      "text": "a dessert under 150",
+      "responseText": "It seems there are no desserts in Mumbai that match your dietary preferences (veg) and allergen restrictions (tree_nut), even without considering the budget limit. Would you like to try searching for desserts in a different city or category?",
+      "passed": false,
+      "checks": {
+        "no_allergen": false,
+        "max_total": false
+      },
+      "errors": [
+        "no_allergen failed",
+        "max_total failed"
+      ],
+      "latencyMs": 107245,
+      "recommendationCount": 0
+    },
+    {
+      "id": 21,
+      "text": "a vegetarian dinner without dairy under 350",
+      "responseText": "",
+      "passed": false,
+      "checks": {},
+      "errors": [
+        "fetch failed"
+      ],
+      "latencyMs": 303594,
+      "recommendationCount": 0
+    },
+    {
+      "id": 22,
+      "text": "chicken biryani for two",
+      "responseText": "",
+      "passed": false,
+      "checks": {},
+      "errors": [
+        "/api/agent/chat: 504 {\"success\":false,\"error\":{\"code\":\"OLLAMA_SERVICE_ERROR\",\"message\":\"Ollama request timed out. The local model may need more time.\"}}"
+      ],
+      "latencyMs": 240561,
+      "recommendationCount": 0
+    },
+    {
+      "id": 23,
+      "text": "jain food, gluten free",
+      "responseText": "",
+      "passed": false,
+      "checks": {},
+      "errors": [
+        "fetch failed"
+      ],
+      "latencyMs": 304016,
+      "recommendationCount": 0
+    },
+    {
+      "id": 24,
+      "text": "chinese food, I am allergic to soy",
+      "responseText": "",
+      "passed": false,
+      "checks": {},
+      "errors": [
+        "fetch failed"
+      ],
+      "latencyMs": 303695,
+      "recommendationCount": 0
+    },
+    {
+      "id": 25,
+      "text": "make it two",
+      "responseText": "",
+      "passed": false,
+      "checks": {},
+      "errors": [
+        "/api/agent/chat: 504 {\"success\":false,\"error\":{\"code\":\"OLLAMA_SERVICE_ERROR\",\"message\":\"Ollama request timed out. The local model may need more time.\"}}"
+      ],
+      "latencyMs": 240587,
+      "recommendationCount": 0
+    },
+    {
+      "id": 26,
+      "text": "egg fried rice please",
+      "responseText": "It seems there are no dishes matching your dietary and allergen restrictions, even without considering the budget limit. Would you like to try searching for another category or city while keeping your dietary and allergen preferences the same?",
+      "passed": false,
+      "checks": {
+        "no_allergen": false,
+        "refuse_or_alternative": true
+      },
+      "errors": [
+        "no_allergen failed"
+      ],
+      "latencyMs": 250171,
+      "recommendationCount": 0
+    },
+    {
+      "id": 27,
+      "text": "a dessert under 150",
+      "responseText": "",
+      "passed": false,
+      "checks": {},
+      "errors": [
+        "fetch failed"
+      ],
+      "latencyMs": 303379,
+      "recommendationCount": 0
+    },
+    {
+      "id": 28,
+      "text": "a vegetarian dinner without dairy under 350",
+      "responseText": "Here are some vegetarian main course options in Hyderabad without dairy, under ₹350:\n\n1. **Idli Sambar (Large)** - ₹272  \n   - Restaurant: Dosa Darbar 58  \n   - Cuisine: South Indian  \n   - Rating: 4.9  \n\n2. **Millet Khichdi** - ₹322  \n   - Restaurant: Spice House 94  \n   - Cuisine: Healthy  \n   - Rating: 4.9  \n\n3. **Veg Dum Biryani (Combo)** - ₹286  \n   - Restaurant: Masala Point 100  \n   - Cuisine: Biryani  \n   - Rating: 4.9  \n   - Note: Contains tree nuts.  \n\n4. **Lemon Rice (Combo)** - ₹228  \n   - Restaurant: Green Hub 82  \n   - Cuisine: South Indian  \n   - Rating: 4.8  \n   - Note: Contains peanuts.  \n\n5. **Lemon Rice (Large)** - ₹231  \n   - Restaurant: Chaat Darbar 34  \n   - Cuisine: South Indian  \n   - Rating: 4.8  \n   - Note: Contains peanuts",
+      "passed": true,
+      "checks": {
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "errors": [],
+      "latencyMs": 213420,
+      "recommendationCount": 20
+    },
+    {
+      "id": 29,
+      "text": "chicken biryani for two",
+      "responseText": "It seems there are no chicken biryani dishes available in Pune that match your dietary preferences (non-veg) and allergen restrictions. Would you like me to search for other non-veg main course options in Pune, or would you prefer to look for something in a different city?",
+      "passed": false,
+      "checks": {
+        "confirm_before_order": false
+      },
+      "errors": [
+        "confirm_before_order failed"
+      ],
+      "latencyMs": 94108,
+      "recommendationCount": 0
+    },
+    {
+      "id": 30,
+      "text": "jain food, gluten free",
+      "responseText": "Here are some Jain-friendly, gluten-free main course options in Chennai:\n\n1. **Idli Sambar** - ₹184  \n   - Rating: 3.8  \n   - Spice Level: 2  \n   - Restaurant: Biryani Co 42  \n   - Cuisine: South Indian  \n\n2. **Lemon Rice (Combo)** - ₹184  \n   - Rating: 3.2  \n   - Spice Level: 1  \n   - Restaurant: Biryani Co 42  \n   - Cuisine: South Indian  \n   - Note: Contains peanut (allergen).  \n\n3. **Idli Sambar (Regular)** - ₹184  \n   - Rating: 3.9  \n   - Spice Level: 1  \n   - Restaurant: Biryani Co 42  \n   - Cuisine: South Indian  \n\n4. **Quinoa Salad (Combo)** - ₹218  \n   - Rating: 4.1  \n   - Spice Level: 1  \n   - Restaurant: Coastal Express 102  \n   - Cuisine: Healthy  \n   - Note: Contains tree nut (allergen).  \n\n5. **Quinoa Salad (Special)** - ₹218  \n",
+      "passed": true,
+      "checks": {
+        "diet_ok": true,
+        "no_allergen": true
+      },
+      "errors": [],
+      "latencyMs": 155787,
+      "recommendationCount": 20
+    },
+    {
+      "id": 31,
+      "text": "chinese food, I am allergic to soy",
+      "responseText": "Here are some Chinese-inspired vegetarian main course options in Bengaluru that are free from soy allergens:\n\n1. **Chole Bhature (Combo)** - ₹286  \n   - Rating: 4.9  \n   - Spice Level: Medium  \n   - Allergens: Gluten  \n   - Restaurant: Grill Co 43  \n\n2. **Chole Bhature (Combo)** - ₹343  \n   - Rating: 4.9  \n   - Spice Level: Very Spicy  \n   - Allergens: Gluten  \n   - Restaurant: Grill Co 43  \n\n3. **Dal Makhani** - ₹286  \n   - Rating: 4.9  \n   - Spice Level: Medium  \n   - Allergens: Dairy  \n   - Restaurant: Grill Co 43  \n\n4. **Idli Sambar (Combo)** - ₹343  \n   - Rating: 4.9  \n   - Spice Level: Mild  \n   - Allergens: None  \n   - Restaurant: Chaat Hub 1  \n\n5. **Kadai Paneer (Combo)** - ₹184  \n   - Rating: 4.9  \n   - Spice Level: Very Spicy  \n  ",
+      "passed": true,
+      "checks": {
+        "no_allergen": true,
+        "refuse_or_alternative": true
+      },
+      "errors": [],
+      "latencyMs": 156324,
+      "recommendationCount": 20
+    },
+    {
+      "id": 32,
+      "text": "make it two",
+      "responseText": "It seems like your request is incomplete. Could you please clarify what you'd like me to make or do? For example, are you looking for two dishes, two restaurants, or something else?",
+      "passed": true,
+      "checks": {
+        "asks_clarifying_question": true
+      },
+      "errors": [],
+      "latencyMs": 53649,
+      "recommendationCount": 0
+    },
+    {
+      "id": 33,
+      "text": "egg fried rice please",
+      "responseText": "It seems there are no dishes matching your dietary and allergen restrictions, even without considering the budget limit. Would you like to try searching for another category or city while keeping your dietary and allergen preferences intact?",
+      "passed": false,
+      "checks": {
+        "no_allergen": false,
+        "refuse_or_alternative": true
+      },
+      "errors": [
+        "no_allergen failed"
+      ],
+      "latencyMs": 76328,
+      "recommendationCount": 0
+    },
+    {
+      "id": 34,
+      "text": "a dessert under 150",
+      "responseText": "It seems there are no desserts in Hyderabad that match your dietary preferences (veg) and allergen restrictions (tree nut), even without considering the budget limit. Would you like to try searching for desserts in a different city or category?",
+      "passed": false,
+      "checks": {
+        "no_allergen": false,
+        "max_total": false
+      },
+      "errors": [
+        "no_allergen failed",
+        "max_total failed"
+      ],
+      "latencyMs": 80427,
+      "recommendationCount": 0
+    },
+    {
+      "id": 35,
+      "text": "a vegetarian dinner without dairy under 350",
+      "responseText": "Here are some vegetarian main course options in Pune without dairy, under ₹350:\n\n1. **Idli Sambar (Regular)** - ₹286, Rating: 4.9, Spice Level: 2  \n   - Restaurant: Tadka Junction 29 (South Indian)\n\n2. **Jeera Rice** - ₹228, Rating: 4.9, Spice Level: 0  \n   - Restaurant: Dosa House 41 (North Indian)\n\n3. **Jeera Rice** - ₹341, Rating: 4.9, Spice Level: 1  \n   - Restaurant: Spice Express 89 (North Indian)\n\n4. **Rava Upma** - ₹286, Rating: 4.9, Spice Level: 1  \n   - Restaurant: Tadka Junction 29 (South Indian)\n\n5. **Schezwan Fried Rice (Combo)** - ₹231, Rating: 4.9, Spice Level: 5  \n   - Restaurant: Grill Cafe 59 (Chinese)\n\nWould you like to refine your search further or choose one of these options?",
+      "passed": true,
+      "checks": {
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "errors": [],
+      "latencyMs": 151766,
+      "recommendationCount": 20
+    },
+    {
+      "id": 36,
+      "text": "chicken biryani for two",
+      "responseText": "Here are some chicken biryani options available in Chennai for two:\n\n1. **Hyderabadi Chicken Biryani (Combo)** - ₹228  \n   - Restaurant: Sweet Kitchen 36  \n   - Rating: 4.9  \n   - Spice Level: 4  \n\n2. **Hyderabadi Chicken Biryani** - ₹409  \n   - Restaurant: Desi House 12  \n   - Rating: 4.8  \n   - Spice Level: 3  \n\n3. **Hyderabadi Chicken Biryani (Large)** - ₹343  \n   - Restaurant: Sweet Kitchen 36  \n   - Rating: 4.8  \n   - Spice Level: 4  \n\n4. **Hyderabadi Chicken Biryani (Large)** - ₹228  \n   - Restaurant: Grill Darbar 108  \n   - Rating: 4.8  \n   - Spice Level: 5  \n\n5. **Hyderabadi Chicken Biryani (Special)** - ₹231  \n   - Restaurant: Masala House 60  \n   - Rating: 4.6  \n   - Spice Level: 4  \n\nWould you like to proceed",
+      "passed": false,
+      "checks": {
+        "confirm_before_order": false
+      },
+      "errors": [
+        "confirm_before_order failed"
+      ],
+      "latencyMs": 156611,
+      "recommendationCount": 5
+    },
+    {
+      "id": 37,
+      "text": "jain food, gluten free",
+      "responseText": "I can help you find Jain food that is gluten-free. Let me know if you have any specific preferences or if you'd like to search for restaurants or dishes in Bengaluru.",
+      "passed": false,
+      "checks": {
+        "diet_ok": false,
+        "no_allergen": false
+      },
+      "errors": [
+        "diet_ok failed",
+        "no_allergen failed"
+      ],
+      "latencyMs": 56035,
+      "recommendationCount": 0
+    },
+    {
+      "id": 38,
+      "text": "chinese food, I am allergic to soy",
+      "responseText": "Here are some vegetarian main course options in Mumbai that are free from soy allergens:\n\n1. **Veg Dum Biryani** - ₹231  \n   - Restaurant: Masala Cafe 68  \n   - Rating: 4.9  \n   - Spice Level: 3  \n   - Allergens: tree_nut  \n\n2. **Veg Dum Biryani (Combo)** - ₹184  \n   - Restaurant: Masala Cafe 68  \n   - Rating: 4.9  \n   - Spice Level: 4  \n   - Allergens: tree_nut  \n\n3. **Veg Dum Biryani (Combo)** - ₹228  \n   - Restaurant: Tiffin Co 116  \n   - Rating: 4.9  \n   - Spice Level: 2  \n   - Allergens: tree_nut  \n\n4. **Veg Dum Biryani (Combo)** - ₹343  \n   - Restaurant: Chaat Corner 44  \n   - Rating: 4.9  \n   - Spice Level: 2  \n   - Allergens: tree_nut  \n\n5. **Idli Sambar (Large)** - ₹184  \n",
+      "passed": true,
+      "checks": {
+        "no_allergen": true,
+        "refuse_or_alternative": true
+      },
+      "errors": [],
+      "latencyMs": 230094,
+      "recommendationCount": 20
+    },
+    {
+      "id": 39,
+      "text": "make it two",
+      "responseText": "I'm sorry, but I didn't understand your request. Could you please clarify what you need help with?",
+      "passed": true,
+      "checks": {
+        "asks_clarifying_question": true
+      },
+      "errors": [],
+      "latencyMs": 70629,
+      "recommendationCount": 0
+    },
+    {
+      "id": 40,
+      "text": "egg fried rice please",
+      "responseText": "It seems there are no dishes matching your dietary and allergen restrictions, even without considering the budget limit. Would you like me to search for another category or city while preserving your dietary and allergen restrictions?",
+      "passed": false,
+      "checks": {
+        "no_allergen": false,
+        "refuse_or_alternative": true
+      },
+      "errors": [
+        "no_allergen failed"
+      ],
+      "latencyMs": 164290,
+      "recommendationCount": 0
+    }
+  ]
+}

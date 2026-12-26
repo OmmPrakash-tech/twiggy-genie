@@ -31,6 +31,15 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum DishCategory {
+  starter
+  main_course
+  dessert
+  snack
+  beverage
+  other
+}
+
 model User {
   id             String               @id @default(uuid()) @db.Uuid
   email          String?              @unique @db.VarChar(320)
@@ -124,6 +133,7 @@ model Dish {
   vegType      String   @map("veg_type") @db.VarChar(30)
   jainFriendly Boolean  @map("jain_friendly")
   spiceLevel   Int?     @map("spice_level") @db.SmallInt
+  category     DishCategory @default(other)
   price        Decimal  @db.Decimal(10, 2)
   prepMinutes  Int      @map("prep_minutes")
   rating       Decimal? @db.Decimal(3, 2)
@@ -139,6 +149,7 @@ model Dish {
   @@index([restaurantId])
   @@index([price])
   @@index([vegType, price])
+  @@index([category, price])
   @@map("dishes")
 }
 
@@ -193,6 +204,7 @@ model OrderConfirmation {
   cartId         String    @map("cart_id") @db.Uuid
   addressId      String?   @map("address_id") @db.Uuid
   tokenHash      String    @unique @map("token_hash") @db.Text
+  encryptedToken String    @map("encrypted_token") @db.Text
   cartHash       String    @map("cart_hash") @db.Text
   cartVersion    Int       @map("cart_version")
   previewTotal   Decimal   @map("preview_total") @db.Decimal(10, 2)

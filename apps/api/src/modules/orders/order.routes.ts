@@ -1,10 +1,14 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { Prisma } from "../../../generated/prisma/client.js";
 import { z } from "zod";
 
 import { prisma } from "../../config/prisma.js";
 import { authenticate } from "../../middlewares/auth.middleware.js";
+import {
+  decryptConfirmationToken,
+  encryptConfirmationToken,
+} from "./order-confirmation.crypto.js";
 
 const router = Router();
 
@@ -16,7 +20,7 @@ const previewSchema = z.object({
 
 const confirmSchema = z.object({
   confirmationId: z.string().uuid(),
-  confirmationToken: z.string().min(32).max(200),
+  confirmationToken: z.string().min(32).max(200).optional(),
 });
 
 const CONFIRMATION_EXPIRY_MINUTES = 10;
@@ -197,6 +201,7 @@ router.post("/preview", async (req, res) => {
 
     const rawToken = randomBytes(32).toString("base64url");
     const tokenHash = hashValue(rawToken);
+    const encryptedToken = encryptConfirmationToken(rawToken);
 
     const expiresAt = new Date(
       Date.now() + CONFIRMATION_EXPIRY_MINUTES * 60 * 1000,
@@ -221,6 +226,7 @@ router.post("/preview", async (req, res) => {
             cartId: cart.id,
             addressId: address.id,
             tokenHash,
+            encryptedToken,
             cartHash,
             cartVersion: cart.version,
             previewTotal: subtotal,
@@ -279,7 +285,7 @@ router.post("/preview", async (req, res) => {
 });
 
 // POST /api/orders/confirm
-router.post("/confirm", async (req, res) => {
+const confirmOrderHandler = async (req: Request, res: Response) => {
   const validation = confirmSchema.safeParse(req.body);
 
   if (!validation.success) {
@@ -293,9 +299,53 @@ router.post("/confirm", async (req, res) => {
     });
   }
 
-  const userId = req.user!.id;
   const { confirmationId, confirmationToken } = validation.data;
-  const tokenHash = hashValue(confirmationToken);
+  const userId = req.user!.id;
+
+  let resolvedToken = confirmationToken;
+
+  if (!resolvedToken) {
+    const pendingConfirmation = await prisma.orderConfirmation.findFirst({
+      where: {
+        id: confirmationId,
+        userId,
+        consumedAt: null,
+        invalidatedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      select: {
+        encryptedToken: true,
+      },
+    });
+
+    if (!pendingConfirmation) {
+      return res.status(409).json({
+        success: false,
+        error: {
+          code: "INVALID_CONFIRMATION",
+          message: "Confirmation is invalid, expired, or already used",
+        },
+      });
+    }
+
+    try {
+      resolvedToken = decryptConfirmationToken(
+        pendingConfirmation.encryptedToken,
+      );
+    } catch {
+      console.error("Could not decrypt order confirmation token");
+
+      return res.status(500).json({
+        success: false,
+        error: {
+          code: "CONFIRMATION_TOKEN_ERROR",
+          message: "Could not process order approval",
+        },
+      });
+    }
+  }
+
+  const tokenHash = hashValue(resolvedToken);
 
   try {
     const result = await prisma.$transaction(
@@ -535,6 +585,20 @@ router.post("/confirm", async (req, res) => {
     });
   } catch (error) {
     if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2034"
+    ) {
+      return res.status(409).json({
+        success: false,
+        error: {
+          code: "CHECKOUT_CONFLICT",
+          message:
+            "Another checkout operation conflicted with this request. Please generate a new order preview.",
+        },
+      });
+    }
+
+    if (
       error instanceof Error &&
       error.message === "CHECKOUT_CART_CHANGED"
     ) {
@@ -557,7 +621,10 @@ router.post("/confirm", async (req, res) => {
       },
     });
   }
-});
+};
+
+router.post("/confirm", confirmOrderHandler);
+router.post("/approve", confirmOrderHandler);
 
 const orderHistoryQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),

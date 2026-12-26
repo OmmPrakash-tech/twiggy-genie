@@ -4,6 +4,12 @@ import { z } from "zod";
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
 
+  LLM_PROVIDER: z.enum(["ollama", "gemini"]).default("gemini"),
+
+  OLLAMA_BASE_URL: z.string().url().default("http://localhost:11434"),
+
+  OLLAMA_MODEL: z.string().min(1).default("qwen3:8b"),
+
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
 
   JWT_ISSUER: z.string().min(1),
@@ -13,6 +19,10 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.coerce.number().int().positive().default(3600),
 
   DATABASE_URL: z.string().url(),
+
+  ORDER_CONFIRMATION_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[a-fA-F0-9]{64}$/, "Must be a 32-byte hexadecimal key"),
 
   GEMINI_API_KEY: z.string().min(1, "GEMINI_API_KEY is required"),
 

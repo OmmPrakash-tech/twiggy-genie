@@ -2,12 +2,17 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import { env } from "../../config/env.js";
 import { prisma } from "../../config/prisma.js";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import {
   GeminiServiceError,
   runGeminiMcpTurn,
 } from "./gemini-mcp.bridge.js";
+import {
+  OllamaServiceError,
+  runOllamaMcpTurn,
+} from "./ollama-mcp.bridge.js";
 
 const router = Router();
 
@@ -99,18 +104,39 @@ router.post("/chat", authenticate, async (req, res) => {
         : null,
     };
 
-    const result = await runGeminiMcpTurn(
-      accessToken,
-      parsed.data.message,
-      parsed.data.previousInteractionId,
-      profileContext,
-    );
+    const result =
+      env.LLM_PROVIDER === "ollama"
+        ? await runOllamaMcpTurn(
+            accessToken,
+            parsed.data.message,
+            parsed.data.previousInteractionId,
+            profileContext,
+          )
+        : await runGeminiMcpTurn(
+            accessToken,
+            parsed.data.message,
+            parsed.data.previousInteractionId,
+            profileContext,
+          );
 
     res.status(200).json({
       success: true,
       data: result,
     });
   } catch (error) {
+    if (error instanceof OllamaServiceError) {
+      console.error("Ollama service error:", error.message);
+
+      res.status(error.statusCode).json({
+        success: false,
+        error: {
+          code: "OLLAMA_SERVICE_ERROR",
+          message: error.message,
+        },
+      });
+      return;
+    }
+
     if (error instanceof GeminiServiceError) {
       console.error("Gemini service error:", error.message);
 
@@ -139,10 +165,17 @@ router.post("/chat", authenticate, async (req, res) => {
       }
     }
 
+    console.error("========== AGENT CHAT ERROR ==========");
+    console.error("Error:", error);
     console.error(
-      "Agent chat failed:",
+      "Message:",
       error instanceof Error ? error.message : "Unknown error",
     );
+    console.error(
+      "Stack:",
+      error instanceof Error ? error.stack : "No stack trace",
+    );
+    console.error("======================================");
 
     res.status(500).json({
       success: false,

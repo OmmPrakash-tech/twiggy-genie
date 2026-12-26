@@ -1,3 +1,4 @@
+
 import { apiRequest } from "./api";
 
 export type ChatInput = {
@@ -40,6 +41,7 @@ export type AgentRestaurant = {
 export type ChatResponse = {
   text: string;
   interactionId: string;
+  pendingConfirmationId?: string | null;
   recommendations: {
     dishes: AgentDish[];
     restaurants: AgentRestaurant[];
@@ -55,5 +57,16 @@ export function sendChatMessage(
     method: "POST",
     token,
     body: JSON.stringify(input),
+  });
+}
+
+export function approveOrder(
+  confirmationId: string,
+  token: string,
+): Promise<unknown> {
+  return apiRequest<unknown>("/api/orders/approve", {
+    method: "POST",
+    token,
+    body: JSON.stringify({ confirmationId }),
   });
 }

@@ -14,6 +14,15 @@ const dishQuerySchema = z.object({
 
   cuisine: z.string().trim().min(2).max(100).optional(),
 
+  category: z.enum([
+    "starter",
+    "main_course",
+    "dessert",
+    "snack",
+    "beverage",
+    "other",
+  ]).optional(),
+
   vegType: z.enum(["veg", "egg", "nonveg"]).optional(),
 
   jainFriendly: z.enum(["true", "false"]).optional(),
@@ -64,6 +73,7 @@ router.get("/", async (req, res) => {
     restaurantId,
     city,
     cuisine,
+    category,
     vegType,
     jainFriendly,
     excludeAllergens,
@@ -90,6 +100,8 @@ router.get("/", async (req, res) => {
       isAvailable: true,
 
       ...(restaurantId && { restaurantId }),
+
+      ...(category && { category }),
 
       ...(vegType && { vegType }),
 
@@ -195,6 +207,7 @@ router.get("/", async (req, res) => {
           restaurantId: restaurantId ?? null,
           city: city ?? null,
           cuisine: cuisine ?? null,
+          category: category ?? null,
           vegType: vegType ?? null,
           jainFriendly: jainFriendly ?? null,
           excludeAllergens: allergenList,

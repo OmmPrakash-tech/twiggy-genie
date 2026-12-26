@@ -100,12 +100,22 @@ export function registerCatalogTools(
   registerReadTool(
     server,
     "search_dishes",
-    "Search available dishes with dietary, allergen, price, spice, rating, restaurant, city, and cuisine filters.",
+    "Search available dishes using category, dietary, allergen, price, spice, rating, restaurant, city, and cuisine filters. Always use category when the user requests a specific food type such as desserts, starters, snacks, or main courses. Do not substitute dishes from another category.",
     {
       search: z.string().min(1).max(100).optional(),
       restaurantId: z.string().min(1).max(50).optional(),
       city: z.string().min(2).max(100).optional(),
       cuisine: z.string().min(2).max(100).optional(),
+
+      category: z.enum([
+        "starter",
+        "main_course",
+        "dessert",
+        "snack",
+        "beverage",
+        "other",
+      ]).optional(),
+
       vegType: z.enum(["veg", "egg", "nonveg"]).optional(),
       jainFriendly: z.boolean().optional(),
       excludeAllergens: z.array(z.string().min(1)).max(30).optional(),

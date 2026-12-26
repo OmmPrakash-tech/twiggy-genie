@@ -6,7 +6,11 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "../../components/providers/auth-provider";
 import { ApiError } from "../../lib/api";
-import { sendChatMessage, type AgentDish } from "../../lib/agent";
+import {
+  approveOrder,
+  sendChatMessage,
+  type AgentDish,
+} from "../../lib/agent";
 import { addCartItem } from "../../lib/cart";
 
 type Message = {
@@ -14,10 +18,56 @@ type Message = {
   role: "assistant" | "user";
   text: string;
   dishes?: AgentDish[];
+  confirmationId?: string;
+  approvalStatus?: "approving" | "approved";
+  approvalError?: string;
 };
 
 const WELCOME_MESSAGE =
   "Hi! I’m your Twiggy Genie food assistant. Tell me what you’re craving, and I’ll help you find something you’ll love.";
+
+function renderInlineMarkdown(text: string) {
+  return text.split(/(\*\*.*?\*\*)/g).map((part, index) =>
+    part.startsWith("**") && part.endsWith("**") ? (
+      <strong key={index} className="font-semibold text-white">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
+
+function AssistantMessage({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/);
+
+  return (
+    <div className="space-y-2">
+      {lines.map((line, index) => {
+        const trimmed = line.trim();
+
+        if (!trimmed) return <div key={index} className="h-1" />;
+
+        if (/^[-*]\s+/.test(trimmed)) {
+          return (
+            <div key={index} className="flex gap-2 pl-2">
+              <span className="text-orange-400">•</span>
+              <span>
+                {renderInlineMarkdown(trimmed.replace(/^[-*]\s+/, ""))}
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <p key={index} className="leading-7">
+            {renderInlineMarkdown(trimmed)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 
 const SUGGESTED_PROMPTS = [
   "Find me a great vegetarian dinner",
@@ -193,6 +243,52 @@ export default function AssistantPage() {
     setError("");
   }
 
+  async function handleApproveOrder(
+    messageId: number,
+    confirmationId: string,
+  ) {
+    if (!token) return;
+
+    setMessages((current) =>
+      current.map((message) =>
+        message.id === messageId
+          ? {
+              ...message,
+              approvalStatus: "approving",
+              approvalError: undefined,
+            }
+          : message,
+      ),
+    );
+
+    try {
+      await approveOrder(confirmationId, token);
+
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === messageId
+            ? { ...message, approvalStatus: "approved" }
+            : message,
+        ),
+      );
+    } catch (err) {
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === messageId
+            ? {
+                ...message,
+                approvalStatus: undefined,
+                approvalError:
+                  err instanceof Error
+                    ? err.message
+                    : "Order approval failed. Please try again.",
+              }
+            : message,
+        ),
+      );
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = input.trim();
@@ -226,6 +322,7 @@ export default function AssistantPage() {
           role: "assistant",
           text: response.text,
           dishes: response.recommendations?.dishes ?? [],
+          confirmationId: response.pendingConfirmationId ?? undefined,
         },
       ]);
     } catch (err) {
@@ -392,7 +489,11 @@ export default function AssistantPage() {
                       }`}
                     >
                       <>
-                        {message.text}
+                        {message.role === "assistant" ? (
+                          <AssistantMessage text={message.text} />
+                        ) : (
+                          message.text
+                        )}
 
                         {message.role === "assistant" &&
                           message.dishes &&
@@ -405,6 +506,44 @@ export default function AssistantPage() {
                                   token={token}
                                 />
                               ))}
+                            </div>
+                          )}
+
+                        {message.role === "assistant" &&
+                          message.confirmationId && (
+                            <div className="mt-4 space-y-2">
+                              {message.approvalError && (
+                                <p role="alert" className="text-xs text-red-400">
+                                  {message.approvalError}
+                                </p>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleApproveOrder(
+                                    message.id,
+                                    message.confirmationId!,
+                                  )
+                                }
+                                disabled={
+                                  message.approvalStatus === "approving" ||
+                                  message.approvalStatus === "approved"
+                                }
+                                className="w-full rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-black transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {message.approvalStatus === "approving"
+                                  ? "Confirming order..."
+                                  : message.approvalStatus === "approved"
+                                    ? "Order confirmed"
+                                    : "Confirm Order"}
+                              </button>
+
+                              {message.approvalStatus === "approved" && (
+                                <p className="text-xs text-emerald-400">
+                                  Your order has been successfully confirmed.
+                                </p>
+                              )}
                             </div>
                           )}
                       </>

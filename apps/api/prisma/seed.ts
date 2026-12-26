@@ -24,6 +24,13 @@ interface DishData {
   id: string;
   restaurant_id: string;
   name: string;
+  category:
+    | "starter"
+    | "main_course"
+    | "dessert"
+    | "snack"
+    | "beverage"
+    | "other";
   veg_type: string;
   jain_friendly: boolean;
   spice_level: number;
@@ -38,7 +45,11 @@ const DATASET_DIR = resolve(process.cwd(), "../../dataset");
 async function loadJson<T>(filename: string): Promise<T> {
   const filePath = resolve(DATASET_DIR, filename);
   const content = await readFile(filePath, "utf-8");
-  return JSON.parse(content) as T;
+
+  // Remove UTF-8 BOM if present before parsing JSON.
+  const cleanContent = content.replace(/^\uFEFF/, "");
+
+  return JSON.parse(cleanContent) as T;
 }
 
 async function main() {
@@ -61,6 +72,14 @@ async function main() {
 
   const restaurantIds = new Set(restaurants.map((r) => r.id));
   const dishIds = new Set<string>();
+  const validCategories = [
+    "starter",
+    "main_course",
+    "dessert",
+    "snack",
+    "beverage",
+    "other",
+  ] as const;
 
   for (const dish of dishes) {
     if (!restaurantIds.has(dish.restaurant_id)) {
@@ -71,6 +90,16 @@ async function main() {
 
     if (dishIds.has(dish.id)) {
       throw new Error(`Duplicate dish ID: ${dish.id}`);
+    }
+
+    if (
+      !validCategories.includes(
+        dish.category as (typeof validCategories)[number],
+      )
+    ) {
+      throw new Error(
+        `Invalid category "${dish.category}" for dish ${dish.id}`
+      );
     }
 
     dishIds.add(dish.id);
@@ -140,6 +169,7 @@ async function main() {
           id: dish.id,
           restaurantId: dish.restaurant_id,
           name: dish.name,
+          category: dish.category,
           vegType: dish.veg_type,
           jainFriendly: dish.jain_friendly,
           spiceLevel: dish.spice_level,
@@ -157,6 +187,7 @@ async function main() {
         update: {
           restaurantId: dish.restaurant_id,
           name: dish.name,
+          category: dish.category,
           vegType: dish.veg_type,
           jainFriendly: dish.jain_friendly,
           spiceLevel: dish.spice_level,

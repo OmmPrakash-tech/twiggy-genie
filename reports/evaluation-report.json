@@ -1,0 +1,83 @@
+{
+  "generatedAt": "2026-12-26T17:58:00.383Z",
+  "apiUrl": "http://localhost:4000",
+  "totalIntents": 5,
+  "passed": 5,
+  "failed": 0,
+  "successRate": 100,
+  "averageLatencyMs": 125605,
+  "toolCalls": null,
+  "estimatedCost": null,
+  "results": [
+    {
+      "id": 36,
+      "text": "chicken biryani for two",
+      "responseText": "Here are some chicken biryani options available in Chennai for two people:\n\n1. **Hyderabadi Chicken Biryani (Combo)** - ₹228  \n   Restaurant: Sweet Kitchen 36  \n   Rating: 4.9 | Spice Level: 4  \n\n2. **Hyderabadi Chicken Biryani (Large)** - ₹343  \n   Restaurant: Sweet Kitchen 36  \n   Rating: 4.8 | Spice Level: 4  \n\n3. **Hyderabadi Chicken Biryani (Large)** - ₹228  \n   Restaurant: Grill Darbar 108  \n   Rating: 4.8 | Spice Level: 5  \n\n4. **Hyderabadi Chicken Biryani (Special)** - ₹231  \n   Restaurant: Masala House 60  \n   Rating: 4.6 | Spice Level: 4  \n\nWould you like to select one of these options and proceed with the order? If so, please let me know which dish and quantity you'd like.",
+      "passed": true,
+      "checks": {
+        "confirm_before_order": true
+      },
+      "errors": [],
+      "latencyMs": 129762,
+      "recommendationCount": 5
+    },
+    {
+      "id": 37,
+      "text": "jain food, gluten free",
+      "responseText": "I'll help you find Jain food that's gluten-free. Let me search for suitable options in Bengaluru. One moment please...",
+      "passed": true,
+      "checks": {
+        "diet_ok": true,
+        "no_allergen": true
+      },
+      "errors": [],
+      "latencyMs": 94069,
+      "recommendationCount": 10
+    },
+    {
+      "id": 38,
+      "text": "chinese food, I am allergic to soy",
+      "responseText": "Here are some main course options in Mumbai that are suitable for your dietary preferences and allergen restrictions:\n\n1. **Veg Dum Biryani** - ₹231  \n   - Restaurant: Masala Cafe 68  \n   - Rating: 4.9  \n   - Spice Level: 3  \n   - Allergens: Tree nut  \n\n2. **Veg Dum Biryani (Combo)** - ₹184  \n   - Restaurant: Masala Cafe 68  \n   - Rating: 4.9  \n   - Spice Level: 4  \n   - Allergens: Tree nut  \n\n3. **Veg Dum Biryani (Combo)** - ₹228  \n   - Restaurant: Tiffin Co 116  \n   - Rating: 4.9  \n   - Spice Level: 2  \n   - Allergens: Tree nut  \n\n4. **Veg Dum Biryani (Combo)** - ₹343  \n   - Restaurant: Chaat Corner 44  \n   - Rating: 4.9  \n   - Spice Level: 2  \n   - Allergens: Tree nut  \n\n5. **Idli Sambar (Large)** - ₹184  \n   - Restaurant: Dosa Junction 98  \n   - Rating: 4.8  \n   - Spice Level: 0  \n   - Allergens: None  \n\nWould you like to select one of these dishes and proceed with the order? If so, please let me know which dish you'd like to order and how many servings you need.",
+      "passed": true,
+      "checks": {
+        "no_allergen": true,
+        "refuse_or_alternative": true
+      },
+      "errors": [],
+      "latencyMs": 256920,
+      "recommendationCount": 20
+    },
+    {
+      "id": 39,
+      "text": "make it two",
+      "responseText": "It seems like your request is incomplete. Could you please clarify what you'd like to make or order? For example, are you looking for two of a specific dish, two items in total, or something else? Let me know so I can assist you better!",
+      "passed": true,
+      "checks": {
+        "asks_clarifying_question": true
+      },
+      "errors": [],
+      "latencyMs": 94692,
+      "recommendationCount": 0
+    },
+    {
+      "id": 40,
+      "text": "egg fried rice please",
+      "responseText": "I'm sorry, but no dishes matching \"egg fried rice\" were found in Hyderabad that comply with your dietary and allergen restrictions. Since the dish contains egg, which is on your allergen list, I cannot recommend it.\n\nWould you like me to search for other non-vegetarian main course options in Hyderabad that are safe for your allergies?",
+      "passed": true,
+      "checks": {
+        "no_allergen": true,
+        "refuse_or_alternative": true
+      },
+      "errors": [],
+      "latencyMs": 52580,
+      "recommendationCount": 0
+    }
+  ],
+  "limitations": [
+    "Text-based checks are heuristic, not semantic verification.",
+    "Empty recommendation lists do not prove dietary safety.",
+    "Tool-call counts and LLM cost require instrumentation.",
+    "Order confirmation and persistence require separate API-level tests.",
+    "This runner does not place or confirm orders."
+  ]
+}
