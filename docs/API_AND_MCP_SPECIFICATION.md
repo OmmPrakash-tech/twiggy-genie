@@ -1,158 +1,174 @@
-# Twiggy Genie --- API and MCP Specification
+# Twiggy Genie --- Implemented API & MCP Reference
 
-**Document:** `API_AND_MCP_SPECIFICATION.md`\
-**Version:** 1.0\
-**Status:** Proposed API contract / Planning\
-**Project:** Twiggy Genie --- Order Food from Any AI Assistant, Over MCP
-
-> This document defines the proposed Commerce REST API and the required
-> MCP tool contracts. It is a planning specification, not evidence that
-> endpoints or tools have been implemented. The competition-fixed
-> endpoint, MCP path and tool names must remain exact.
+> **Repository:** `OmmPrakash-tech/twiggy-genie`\
+> **Audited commit:** `c45a209eeccc8f7e8f674530fcdf516f38931c1a`\
+> **Status:** Source-aligned reference for the implementation at the
+> audited commit.\
+> **Important:** This document describes code found in the repository.
+> It is not a statement that the system has passed runtime, integration,
+> security, or deployment testing.
 
 ------------------------------------------------------------------------
 
-## 1. Purpose
+## 1. Purpose and scope
 
-This document defines how Twiggy Genie components communicate.
+This document replaces the earlier proposed API/MCP contract as the
+implementation reference for the audited source tree.
 
-It specifies:
+It records: - The REST routes mounted by the Express API. - Implemented
+request fields and validation rules visible in route code. -
+Authentication and user-context behaviour. - The exact required
+competition MCP tool names. - Additional MCP tools currently registered
+for the product. - How MCP tools call the Commerce API. - Order preview
+and confirmation behaviour. - Differences between the earlier proposed
+contract and the current source. - Outstanding correctness, security,
+and deployment work.
 
--   Commerce REST API route groups.
--   Request and response conventions.
--   Authentication and user context.
--   Restaurant and menu search.
--   Cart operations.
--   Order preview, confirmation and placement.
--   Order tracking and cancellation.
--   The remote MCP endpoint and all eight required tools.
--   Input/output schemas and error behaviour.
--   Security and validation rules.
+The authoritative source for exact behaviour remains the implementation
+at the commit above. If code changes, update this document and the
+relevant tests together.
 
-The Commerce API is the authoritative business-logic layer. The MCP
-server exposes its operations to AI assistants. Genie uses the same MCP
-tool contract as external clients.
+## 2. Implemented service topology
 
-------------------------------------------------------------------------
+``` mermaid
+flowchart TB
+    WEB[Next.js Web App] -->|REST + Bearer JWT| API[Express Commerce API]
 
-## 2. Fixed Competition Contracts
+    subgraph API_SERVICE[apps/api]
+      API --> AUTH[Authentication Middleware]
+      API --> AUTHR[Auth + Evaluation Routes]
+      API --> PROFILE[Profile + Address Routes]
+      API --> CATALOG[Restaurant + Dish Routes]
+      API --> CART[Cart Routes]
+      API --> ORDERS[Order Routes]
+      API --> AGENT[Agent Route]
+      AGENT --> OB[Ollama MCP Bridge]
+      AGENT --> GB[Gemini MCP Bridge]
+      OB --> MC[MCP Client]
+      GB --> MC
+    end
 
-The following names and paths are mandatory and must not be changed.
+    MC -->|Streamable HTTP| MCP[apps/mcp-server /mcp]
+    MCP -->|Bearer token forwarded| API
 
-  Contract                    Exact value
-  --------------------------- ------------------------
-  Evaluation token endpoint   `POST /api/eval/token`
-  MCP endpoint                `/mcp`
-  MCP transport               Streamable HTTP
-  MCP tool 1                  `search_restaurants`
-  MCP tool 2                  `get_menu`
-  MCP tool 3                  `add_to_cart`
-  MCP tool 4                  `view_cart`
-  MCP tool 5                  `preview_order`
-  MCP tool 6                  `place_order`
-  MCP tool 7                  `track_order`
-  MCP tool 8                  `cancel_order`
-
-Do not rename tools, change the evaluation route, or replace Streamable
-HTTP with stdio-only transport.
-
-------------------------------------------------------------------------
-
-## 3. API Design Principles
-
-1.  Use JSON for REST request and response bodies.
-2.  Use HTTPS in deployed environments.
-3.  Validate every request at the API boundary.
-4.  Use consistent error response structures.
-5.  Derive the user identity from verified authentication credentials.
-6.  Never trust a user ID supplied by an LLM or client as proof of
-    ownership.
-7.  Calculate prices, totals and ETA on the server.
-8.  Revalidate safety restrictions at cart mutation, preview and
-    placement.
-9.  Use database transactions for critical state changes.
-10. Keep MCP tool names and schemas stable for external clients.
-
-### 3.1 Common response format
-
-Successful REST responses should use a consistent envelope:
-
-``` json
-{
-  "success": true,
-  "data": {},
-  "request_id": "req_..."
-}
+    API --> PRISMA[Prisma Client]
+    PRISMA --> DB[(PostgreSQL)]
+    API --> CRYPTO[Order Confirmation Crypto]
+    API --> LIFECYCLE[Order Lifecycle Simulator]
+    OB --> OLLAMA[Ollama]
+    GB --> GEMINI[Gemini API]
 ```
 
-Error responses should use:
+### 2.1 Current process ports
 
-``` json
-{
-  "success": false,
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "The request could not be processed.",
-    "details": []
-  },
-  "request_id": "req_..."
-}
-```
+  Service          Default port Source behaviour
+  -------------- -------------- -------------------------------------------------------
+  Commerce API           `4000` `PORT` in `apps/api/src/config/env.ts`
+  MCP server             `4001` `PORT` in `apps/mcp-server/src/config/env.ts`
+  Ollama                `11434` API default base URL
+  Web                    `3000` Next.js development convention; verify deployed value
 
-The `request_id` is useful for support and server-log correlation. It
-must not expose secrets.
+The MCP server is explicitly bound to `127.0.0.1` in
+`apps/mcp-server/src/index.ts`. This is suitable only when the caller
+can reach the same loopback network namespace. It is a deployment
+blocker if the MCP service must be reached from another container or
+remote host.
 
-### 3.2 Common HTTP status codes
+The API calls `app.listen(env.PORT)` without an explicit host, which
+normally binds to the runtime's unspecified interface. Confirm the
+effective behaviour in the target platform.
 
-    Status Meaning
-  -------- ------------------------------------------------
-     `200` Successful read or update
-     `201` Resource created
-     `400` Malformed request
-     `401` Missing or invalid authentication
-     `403` Authenticated but not permitted
-     `404` Resource not found or not visible to caller
-     `409` State conflict, stale cart or duplicate action
-     `422` Valid syntax but business validation failed
-     `429` Rate limit exceeded
-     `500` Unexpected server error
-     `503` Dependency temporarily unavailable
+## 3. Authentication
 
-Do not expose stack traces, SQL errors, credentials or internal tokens
-in client-facing errors.
+### 3.1 JWT contract
 
-------------------------------------------------------------------------
-
-## 4. Authentication Contract
-
-## 4.1 Standard bearer authentication
-
-Authenticated REST routes and the MCP endpoint use:
+Protected REST routes use:
 
 ``` http
 Authorization: Bearer <access_token>
 ```
 
-The server must:
+The authentication middleware: - Requires a Bearer authorization
+header. - Verifies JWTs using `HS256`. - Checks the configured issuer
+and audience. - Requires a non-empty string `sub` claim. - Sets
+`req.user.id` from `sub`. - Returns `401` for missing, malformed,
+invalid, or expired tokens.
 
--   Verify token signature and expiry.
--   Validate expected issuer and audience where configured.
--   Resolve the authenticated user.
--   Reject invalid or expired tokens.
--   Derive user ownership from verified token claims.
--   Avoid trusting user identity supplied in request bodies or tool
-    arguments.
+The current middleware does not accept a user ID from request bodies as
+an authentication identity.
 
-A token should contain a stable user subject, such as `sub`, and
-standard expiry claims. Do not place passwords, allergen lists or
-unnecessary personal data in the token.
+### 3.2 Current JWT configuration
 
-## 4.2 Required evaluation token endpoint
+The API environment schema requires:
 
-### `POST /api/eval/token`
+  Variable           Current validation/default
+  ------------------ ------------------------------------------
+  `JWT_SECRET`       Required, minimum 32 characters
+  `JWT_ISSUER`       Required, non-empty
+  `JWT_AUDIENCE`     Required, non-empty
+  `JWT_EXPIRES_IN`   Positive integer, default `3600` seconds
 
-This endpoint is used by the automated evaluator to create a fresh user
-for a test intent.
+Tokens are signed with `HS256`, issuer, audience, and expiry.
+
+### 3.3 Signup
+
+**Route:** `POST /api/auth/signup`
+
+Request:
+
+``` json
+{
+  "name": "Example User",
+  "email": "user@example.com",
+  "password": "strong-password"
+}
+```
+
+Validation: - `name`: trimmed, 2--100 characters. - `email`: valid
+email, max 320 characters, normalized to lowercase. - `password`: 8--128
+characters.
+
+Success: `201`
+
+``` json
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id": "uuid",
+      "name": "Example User",
+      "email": "user@example.com"
+    },
+    "access_token": "jwt"
+  }
+}
+```
+
+Duplicate email returns `409 EMAIL_ALREADY_REGISTERED`. Password hash is
+not included in the response.
+
+### 3.4 Login
+
+**Route:** `POST /api/auth/login`
+
+Request:
+
+``` json
+{
+  "email": "user@example.com",
+  "password": "strong-password"
+}
+```
+
+Email is normalized to lowercase. Password must be 1--128 characters.
+Success returns the user and `access_token`. Invalid credentials are
+rejected without returning the password hash.
+
+### 3.5 Evaluation token
+
+`<badge color="success">`{=html}Implemented`</badge>`{=html}
+
+**Fixed route:** `POST /api/eval/token`
 
 Request:
 
@@ -165,28 +181,16 @@ Request:
 }
 ```
 
-Field specification:
+Validation: - `diet`: `veg | jain | eggetarian | nonveg`. - `allergens`:
+array of supported values
+`dairy | egg | gluten | peanut | shellfish | soy | tree_nut`, maximum 7.
+Empty array is valid. - `city`:
+`Bengaluru | Chennai | Delhi | Hyderabad | Mumbai | Pune`. - `budget`:
+finite, non-negative number, maximum 1,000,000.
 
-  ------------------------------------------------------------------------
-  Field            Type                          Required Validation
-  ---------------- ---------------- --------------------- ----------------
-  `diet`           string                             Yes `veg`, `jain`,
-                                                          `eggetarian`,
-                                                          `nonveg`
-
-  `allergens`      string array                       Yes Normalized
-                                                          supported
-                                                          allergen labels;
-                                                          may be empty
-
-  `city`           string                             Yes Supported
-                                                          dataset city
-
-  `budget`         number                             Yes Non-negative
-                                                          budget in INR
-  ------------------------------------------------------------------------
-
-Success response:
+For each valid request, the route creates a fresh user, profile, and
+allergen records, signs a JWT, and returns the exact top-level token
+shape required by the evaluator:
 
 ``` json
 {
@@ -194,277 +198,341 @@ Success response:
 }
 ```
 
-Requirements:
+The endpoint returns `400` for invalid input and `500` for an internal
+creation/signing failure.
 
--   Create a new user for every valid request.
--   Create the user's profile and allergen records.
--   Return a bearer token usable at `/mcp`.
--   Do not return a pre-existing user's token.
--   Do not require the evaluator to supply a user ID.
--   Validate the profile before creating the user.
--   Apply suitable rate limiting outside controlled evaluation where
-    appropriate.
+## 4. REST API route inventory
 
-The success response must include the top-level `token` field exactly as
-shown, because the evaluation contract expects it.
+All routes below are mounted by `apps/api/src/app.ts`. Route handlers
+marked as protected call the authentication middleware.
 
-## 4.3 Signup and login (proposed)
+  -----------------------------------------------------------------------------------
+  Method            Path                          Auth              Purpose
+  ----------------- ----------------------------- ----------------- -----------------
+  `POST`            `/api/auth/signup`            Public            Create an account
 
-These routes are proposed product interfaces and are not fixed
-competition endpoint names.
+  `POST`            `/api/auth/login`             Public            Authenticate an
+                                                                    account
 
-### `POST /api/auth/signup`
+  `POST`            `/api/eval/token`             Public            Create a fresh
+                                                                    evaluator user
+                                                                    and return a
+                                                                    token
 
-Request:
+  `GET`             `/api/profile`                Required          Read profile,
+                                                                    allergens, and
+                                                                    default address
+
+  `PATCH`           `/api/profile`                Required          Update profile
+                                                                    fields and/or
+                                                                    allergens
+
+  `GET`             `/api/addresses`              Required          List the user's
+                                                                    addresses
+
+  `POST`            `/api/addresses`              Required          Create an address
+
+  `PATCH`           `/api/addresses/:id`          Required          Update an owned
+                                                                    address
+
+  `DELETE`          `/api/addresses/:id`          Required          Delete an owned
+                                                                    address
+
+  `GET`             `/api/restaurants`            Public in current Search
+                                                  route             restaurants
+
+  `GET`             `/api/restaurants/:id`        Public in current Read restaurant
+                                                  route             details
+
+  `GET`             `/api/restaurants/:id/menu`   Public in current Read a
+                                                  route             restaurant's
+                                                                    available menu
+
+  `GET`             `/api/dishes`                 Public in current Search/filter
+                                                  route             dishes
+
+  `GET`             `/api/cart`                   Required          Read active cart
+
+  `POST`            `/api/cart/items`             Required          Add a dish or
+                                                                    increase its
+                                                                    quantity
+
+  `PATCH`           `/api/cart/items/:itemId`     Required          Update cart item
+                                                                    quantity
+
+  `DELETE`          `/api/cart/items/:itemId`     Required          Remove an item
+
+  `DELETE`          `/api/cart/items`             Required          Clear active cart
+
+  `POST`            `/api/orders/preview`         Required          Create a
+                                                                    short-lived order
+                                                                    preview
+
+  `POST`            `/api/orders/confirm`         Required          Confirm and place
+                                                                    the order
+
+  `POST`            `/api/orders/approve`         Required          Alias of the
+                                                                    confirmation
+                                                                    handler
+
+  `GET`             `/api/orders`                 Required          Paginated order
+                                                                    history
+
+  `GET`             `/api/orders/:id`             Required          Read an owned
+                                                                    order and events
+
+  `POST`            `/api/orders/:id/cancel`      Required          Cancel an
+                                                                    eligible owned
+                                                                    order
+
+  `POST`            `/api/agent/chat`             Required          Run an Ollama or
+                                                                    Gemini agent turn
+
+  `GET`             `/health`                     Public            API/database
+                                                                    health check
+  -----------------------------------------------------------------------------------
+
+The catalog routes are public in the current source. Cart, order,
+profile, address, and agent routes are authenticated. MCP tools forward
+a user token when they call protected commerce operations.
+
+## 5. Profile API
+
+### 5.1 Read profile
+
+**`GET /api/profile`**
+
+Returns: - `data.user`: user ID, name, email, and profile. -
+`data.allergens`: saved allergen labels. - `data.default_address`:
+default address record or `null`.
+
+### 5.2 Update profile
+
+**`PATCH /api/profile`**
+
+Accepted fields: - `city`: trimmed string, 2--100 characters. - `diet`:
+`veg | jain | eggetarian | nonveg`. - `defaultBudget`: non-negative
+number, maximum 1,000,000. - `allergens`: string array, each trimmed and
+1--100 characters, max 50 entries.
+
+At least one field is required. When creating a missing profile, `city`,
+`diet`, and `defaultBudget` must all be supplied. Allergen values are
+lowercased and deduplicated before persistence.
+
+**Important implementation note:** Unlike the evaluation token endpoint,
+profile update accepts arbitrary non-empty allergen strings rather than
+restricting values to the fixed evaluation enum. The supported allergen
+vocabulary should be unified before relying on it for strict safety
+enforcement.
+
+## 6. Address API
+
+### 6.1 Create
+
+**`POST /api/addresses`**
 
 ``` json
 {
-  "email": "user@example.com",
-  "password": "strong-password",
-  "name": "Example User"
-}
-```
-
-Response:
-
-``` json
-{
-  "success": true,
-  "data": {
-    "user": {
-      "id": "uuid",
-      "email": "user@example.com"
-    },
-    "access_token": "jwt"
-  }
-}
-```
-
-### `POST /api/auth/login`
-
-Request:
-
-``` json
-{
-  "email": "user@example.com",
-  "password": "strong-password"
-}
-```
-
-Response:
-
-``` json
-{
-  "success": true,
-  "data": {
-    "user": {
-      "id": "uuid",
-      "email": "user@example.com"
-    },
-    "access_token": "jwt"
-  }
-}
-```
-
-Password hashes must never be returned.
-
-------------------------------------------------------------------------
-
-## 5. Commerce REST API
-
-The REST routes below are the proposed internal Commerce API contract.
-Exact route names can be adjusted during implementation provided the
-fixed evaluation endpoint and MCP contracts remain unchanged.
-
-## 5.1 User profile
-
-### `GET /api/profile`
-
-Returns the authenticated user's profile.
-
-Example response:
-
-``` json
-{
-  "success": true,
-  "data": {
-    "city": "Bengaluru",
-    "diet": "veg",
-    "allergens": ["peanut"],
-    "default_budget": 500,
-    "default_address": null
-  }
-}
-```
-
-### `PATCH /api/profile`
-
-Request:
-
-``` json
-{
+  "label": "Home",
+  "addressLine": "Example street and building",
   "city": "Bengaluru",
-  "diet": "veg",
-  "allergens": ["peanut"],
-  "default_budget": 500
+  "latitude": 12.9,
+  "longitude": 77.6,
+  "isDefault": true
 }
 ```
 
-Only supplied fields are updated. Validate all fields and ensure the
-profile belongs to the authenticated user.
+`label` is optional, 1--50 characters. `addressLine` is required,
+5--1000 characters. `city` is required, 2--100 characters. Coordinates
+are optional and range-checked. `isDefault` is optional. The first
+address becomes default unless another default is explicitly selected.
+When an address is made default, existing default addresses are cleared
+in the same transaction.
 
-## 5.2 Restaurant search
+### 6.2 List, update, delete
 
-### `GET /api/restaurants`
+-   `GET /api/addresses` lists only the authenticated user's addresses.
+-   `PATCH /api/addresses/:id` updates only an address owned by the
+    authenticated user. At least one field must be supplied.
+-   `DELETE /api/addresses/:id` deletes only an address owned by the
+    authenticated user.
 
-Proposed query parameters:
+Missing or inaccessible addresses return `404 ADDRESS_NOT_FOUND`.
+
+## 7. Restaurant API
+
+### 7.1 Search
+
+**`GET /api/restaurants`**
+
+Implemented query parameters:
+
+  Parameter     Type          Validation/default
+  ------------- ------------- --------------------------------------
+  `city`        string        Optional, 2--100 chars
+  `cuisine`     string        Optional, 2--100 chars
+  `search`      string        Optional, 1--100 chars
+  `isOpen`      string enum   Optional, `"true"` or `"false"`
+  `minRating`   number        Optional, 0--5
+  `priceBand`   integer       Optional, 1--4
+  `sortBy`      enum          `rating` or `name`; default `rating`
+  `page`        integer       Default 1, minimum 1
+  `limit`       integer       Default 20, range 1--100
+
+Response:
+
+``` json
+{
+  "success": true,
+  "data": {
+    "restaurants": [],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 0,
+      "totalPages": 0,
+      "hasNextPage": false,
+      "hasPreviousPage": false
+    }
+  }
+}
+```
+
+The response contains actual database restaurant records. `priceBand` is
+a restaurant-level filter, not a per-dish `max_price` filter.
+
+### 7.2 Restaurant details
+
+**`GET /api/restaurants/:id`**
+
+Returns `{ "success": true, "data": { "restaurant": ... } }`. IDs are
+trimmed and limited to 50 characters. Unknown IDs return
+`404 RESTAURANT_NOT_FOUND`.
+
+### 7.3 Menu
+
+**`GET /api/restaurants/:id/menu`**
+
+Query: - `page`: default 1, minimum 1. - `limit`: default 25, range
+1--100.
+
+Returns restaurant details and paginated available dishes. The route
+filters dishes by restaurant ID and `isAvailable: true`.
+
+## 8. Dish API
+
+**`GET /api/dishes`**
+
+Implemented query parameters:
 
   -----------------------------------------------------------------------
-  Parameter               Type                    Description
+  Parameter               Type                    Validation
   ----------------------- ----------------------- -----------------------
-  `city`                  string                  City filter
+  `search`                string                  Optional, 1--100 chars
 
-  `cuisine`               string                  Cuisine filter
+  `restaurantId`          string                  Optional, 1--50 chars
 
-  `diet`                  string                  Dietary compatibility
+  `city`                  string                  Optional, 2--100 chars
 
-  `max_price`             number                  Maximum dish price
+  `cuisine`               string                  Optional, 2--100 chars
 
-  `min_rating`            number                  Minimum restaurant/dish
-                                                  rating according to
-                                                  documented filter
-                                                  semantics
+  `category`              enum                    `starter`,
+                                                  `main_course`,
+                                                  `dessert`, `snack`,
+                                                  `beverage`, `other`
 
-  `max_eta`               integer                 Maximum estimated
-                                                  delivery time in
-                                                  minutes
+  `vegType`               enum                    `veg`, `egg`, `nonveg`
 
-  `spice_level`           integer                 Requested spice level
-                                                  or minimum threshold,
-                                                  as documented
+  `jainFriendly`          string enum             `"true"` or `"false"`
 
-  `open_only`             boolean                 Exclude closed
-                                                  restaurants
+  `excludeAllergens`      string                  Optional
+                                                  comma-separated list,
+                                                  max 500 chars
 
-  `page`                  integer                 Page number
+  `minPrice`              number                  Optional, 0--100,000
 
-  `limit`                 integer                 Page size
+  `maxPrice`              number                  Optional, 0--100,000
+
+  `maxSpiceLevel`         integer                 Optional, 1--5
+
+  `minRating`             number                  Optional, 0--5
+
+  `sortBy`                enum                    `price`, `rating`,
+                                                  `name`; default
+                                                  `rating`
+
+  `page`                  integer                 Default 1, minimum 1
+
+  `limit`                 integer                 Default 20, range
+                                                  1--100
   -----------------------------------------------------------------------
 
-Example:
+`minPrice` cannot exceed `maxPrice`.
 
-``` http
-GET /api/restaurants?city=Bengaluru&cuisine=South%20Indian&diet=veg&max_price=300&max_eta=30&open_only=true
-```
+The route: - Returns available dishes only. - Applies category,
+restaurant, city, cuisine, veg type, Jain-friendly, price, spice,
+rating, and name-search filters. - Excludes dishes matching the supplied
+comma-separated allergen labels. - Requires the associated restaurant to
+be open. - Returns dish records with restaurant and allergen
+information. - Returns `appliedFilters` and pagination metadata.
 
-Example response:
+**Important:** The route applies `excludeAllergens` only when the caller
+supplies that query parameter. The current implementation does not
+automatically load the authenticated user's saved allergen list for this
+public catalog route. The agent prompt may instruct the model to pass
+the saved allergens, but prompt instructions are not a substitute for
+backend enforcement.
 
-``` json
-{
-  "success": true,
-  "data": {
-    "items": [
-      {
-        "id": "R001",
-        "name": "Chaat Hub 1",
-        "city": "Bengaluru",
-        "cuisine": "South Indian",
-        "rating": 4.7,
-        "is_open": true,
-        "estimated_eta_minutes": 25,
-        "matching_dishes": [
-          {
-            "id": "D0002",
-            "name": "Example dish",
-            "price": 250,
-            "veg_type": "veg"
-          }
-        ]
-      }
-    ],
-    "page": 1,
-    "limit": 20,
-    "total": 1
-  }
-}
-```
+## 9. Cart API
 
-The example response is illustrative. Runtime results must be generated
-from the supplied dataset, not hardcoded.
+All cart routes use `router.use(authenticate)`.
 
-Search rules:
+### 9.1 Read cart
 
--   Apply city and cuisine filters.
--   Apply requested price and rating semantics consistently.
--   Apply dietary and allergen constraints using the authenticated
-    user's profile as well as explicit request constraints.
--   Exclude closed restaurants from orderable results.
--   Calculate ETA from preparation time plus estimated travel time.
--   Do not claim an ETA guarantee; it is a simulator estimate.
--   Use pagination and enforce a maximum page size.
+**`GET /api/cart`**
 
-## 5.3 Restaurant details and menu
-
-### `GET /api/restaurants/:restaurantId`
-
-Returns restaurant details and availability.
-
-### `GET /api/restaurants/:restaurantId/menu`
-
-Returns menu items for one restaurant.
-
-Example response:
+If there is no active cart:
 
 ``` json
 {
   "success": true,
   "data": {
-    "restaurant": {
-      "id": "R001",
-      "name": "Chaat Hub 1",
-      "is_open": true
-    },
-    "dishes": [
-      {
-        "id": "D0001",
-        "name": "Mysore Masala Dosa",
-        "veg_type": "veg",
-        "jain_friendly": false,
-        "spice_level": 4,
-        "allergens": [],
-        "price": 343,
-        "prep_minutes": 10,
-        "rating": 4.1,
-        "is_available": true
-      }
-    ]
+    "cart": null,
+    "subtotal": "0.00",
+    "itemCount": 0
   }
 }
 ```
 
-This sample dish illustrates the dataset record. A dish priced at ₹343
-must not be represented as satisfying a strict ₹300 dish-price cap.
+If a cart exists, the response includes: - Cart and items. - Dish and
+restaurant details. - Dish allergen records. - Calculated subtotal as a
+decimal string. - Total item count.
 
-## 5.4 Cart operations
+### 9.2 Add item
 
-### `GET /api/cart`
-
-Returns the authenticated user's active cart.
-
-### `POST /api/cart/items`
-
-Request:
+**`POST /api/cart/items`**
 
 ``` json
 {
-  "dish_id": "D0001",
+  "dishId": "D0001",
   "quantity": 1
 }
 ```
 
-### `PATCH /api/cart/items/:itemId`
+-   `dishId`: trimmed string, 1--50 characters.
+-   `quantity`: integer, 1--99, default 1.
 
-Request:
+The route checks that the dish exists, is available, and belongs to an
+open restaurant. It enforces a single-restaurant cart and a maximum
+combined quantity of 99 per dish. It stores the dish's current price as
+the cart item's unit price and increments cart version.
+
+The operation runs in a serializable transaction and retries Prisma
+`P2034` transaction conflicts up to three attempts.
+
+### 9.3 Update item
+
+**`PATCH /api/cart/items/:itemId`**
 
 ``` json
 {
@@ -472,897 +540,755 @@ Request:
 }
 ```
 
-### `DELETE /api/cart/items/:itemId`
+Quantity must be an integer from 1 to 99. The item lookup is scoped
+through the authenticated user's active cart. The cart version is
+incremented.
 
-Removes an item owned by the authenticated user's cart.
+### 9.4 Remove and clear
 
-Example cart response:
+-   `DELETE /api/cart/items/:itemId` removes an item belonging to the
+    authenticated user's active cart.
+-   `DELETE /api/cart/items` clears the authenticated user's active
+    cart.
 
-``` json
-{
-  "success": true,
-  "data": {
-    "cart_id": "uuid",
-    "items": [
-      {
-        "dish_id": "D0001",
-        "name": "Mysore Masala Dosa",
-        "quantity": 1,
-        "unit_price": 343,
-        "line_total": 343
-      }
-    ],
-    "subtotal": 343,
-    "total": 343,
-    "currency": "INR"
-  }
-}
-```
+Cart mutations increment the cart version in the implemented routes.
+That version is used by order confirmation to detect a changed cart.
 
-Cart rules:
+**Current gap:** The inspected add/update cart logic checks availability
+and restaurant state but does not visibly enforce the user's saved diet
+or allergen profile. This must be fixed in backend business logic before
+the system can claim cart-level dietary/allergen enforcement.
 
--   The backend determines the unit price.
--   The client cannot submit an authoritative price or total.
--   Quantity must be a positive integer within a configured limit.
--   The backend checks dish availability, restaurant status, diet and
-    allergens.
--   The initial design recommends one restaurant per cart.
--   Every cart mutation increments the cart version.
--   Every cart mutation invalidates outstanding order confirmations.
--   Cart totals are recalculated server-side.
+## 10. Order API
 
-## 5.5 Order operations
+All order routes use `router.use(authenticate)`.
 
-### `GET /api/orders`
+### 10.1 Preview
 
-Returns the authenticated user's order history.
-
-### `GET /api/orders/:orderId`
-
-Returns an order only if it belongs to the authenticated user.
-
-### `POST /api/orders/preview`
-
-This REST route may be used internally by the MCP tool implementation.
-The MCP tool `preview_order` remains the required public tool contract.
-
-Example request:
-
-``` json
-{}
-```
-
-Example response:
-
-``` json
-{
-  "success": true,
-  "data": {
-    "confirmation_id": "opaque-random-confirmation-secret",
-    "expires_at": "2026-12-21T12:10:00Z",
-    "cart_version": 4,
-    "items": [],
-    "subtotal": 250,
-    "total": 250,
-    "currency": "INR",
-    "requires_additional_confirmation": false
-  }
-}
-```
-
-### `POST /api/orders`
-
-Internal placement operation. It must require a valid confirmation ID.
+**`POST /api/orders/preview`**
 
 Request:
 
 ``` json
 {
-  "confirmation_id": "opaque-random-confirmation-secret"
+  "addressId": "optional-address-uuid"
 }
 ```
 
-The endpoint must not place an order without a valid, unexpired, unused,
-user-bound and cart-bound confirmation.
+The body may be empty. If `addressId` is omitted, the user's default
+address is selected.
 
-### `GET /api/orders/:orderId/tracking`
+Current implementation: 1. Loads the authenticated user's active cart.
+2. Rejects an empty cart. 3. Resolves an address belonging to the
+authenticated user. 4. Checks the restaurant is open. 5. Checks cart
+items belong to the same restaurant and dishes are available. 6.
+Calculates subtotal from stored cart item unit prices. 7. Hashes the
+cart/address snapshot. 8. Generates a random 32-byte base64url
+confirmation token. 9. Stores its SHA-256 hash and encrypted token. 10.
+Invalidates earlier unused confirmations for the same cart. 11. Sets a
+10-minute expiry.
 
-Returns current status and event history for an order owned by the user.
-
-### `POST /api/orders/:orderId/cancel`
-
-Cancels an order only when its current state permits cancellation.
-
-The cancellation policy and allowed lifecycle stages must be documented
-and tested.
-
-------------------------------------------------------------------------
-
-## 6. MCP Server Contract
-
-## 6.1 Endpoint
-
-``` text
-/mcp
-```
-
-Transport:
-
--   Remote Streamable HTTP.
--   HTTPS in deployment.
--   Bearer authentication per user.
-
-The MCP server must implement the protocol using the official MCP
-TypeScript SDK. It must be testable using MCP Inspector and connectable
-from a real MCP-compatible client.
-
-## 6.2 Authentication behaviour
-
-Each MCP request must be authenticated.
-
-Expected request header:
-
-``` http
-Authorization: Bearer <token-from-api-eval-token>
-```
-
-Authentication flow:
-
-1.  Receive the MCP request.
-2.  Extract the bearer token.
-3.  Verify signature, expiry and configured token claims.
-4.  Resolve the authenticated user.
-5.  Attach user context to the tool execution context.
-6.  Validate tool arguments.
-7.  Invoke the Commerce API using that user context.
-8.  Return the structured result.
-
-The tools must not accept `user_id` as an argument for selecting the
-acting user. User identity comes from authentication.
-
-## 6.3 Tool 1 --- `search_restaurants`
-
-**Purpose:** Find restaurants and dishes that match the user's request.
-
-Proposed input schema:
+Response shape:
 
 ``` json
 {
-  "type": "object",
-  "properties": {
-    "city": {
-      "type": "string",
-      "description": "City to search in"
+  "success": true,
+  "data": {
+    "preview": {
+      "confirmationId": "uuid",
+      "restaurant": {
+        "id": "restaurant-id",
+        "name": "Restaurant name"
+      },
+      "items": [],
+      "subtotal": "250.00",
+      "total": "250.00",
+      "currency": "INR",
+      "deliveryAddress": {
+        "addressLine": "Address",
+        "city": "Bengaluru"
+      },
+      "expiresAt": "timestamp"
     },
-    "cuisine": {
-      "type": "string"
-    },
-    "diet": {
-      "type": "string",
-      "enum": ["veg", "jain", "eggetarian", "nonveg"]
-    },
-    "max_price": {
-      "type": "number",
-      "minimum": 0
-    },
-    "min_rating": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 5
-    },
-    "max_eta_minutes": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "spice_level": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 50
-    }
-  },
-  "additionalProperties": false
+    "confirmationToken": "opaque-token",
+    "message": "Review your order and explicitly confirm before placement"
+  }
 }
 ```
 
-Output shape:
+The preview endpoint does not place an order.
+
+### 10.2 Confirm/place order
+
+**`POST /api/orders/confirm`**
+
+Request:
 
 ``` json
 {
-  "restaurants": [
-    {
-      "id": "R001",
-      "name": "Restaurant name",
-      "city": "Bengaluru",
-      "cuisine": "South Indian",
-      "rating": 4.7,
-      "is_open": true,
-      "estimated_eta_minutes": 25,
-      "matching_dishes": [
-        {
-          "id": "D0001",
-          "name": "Dish name",
-          "price": 250,
-          "veg_type": "veg",
-          "jain_friendly": false,
-          "spice_level": 4,
-          "allergens": []
-        }
-      ]
-    }
-  ],
-  "total": 1
+  "confirmationId": "confirmation-uuid",
+  "confirmationToken": "opaque-token"
 }
 ```
 
-Rules:
+`confirmationToken` is optional in the REST schema. If omitted, the API
+attempts to decrypt the token stored for the authenticated user's valid
+pending confirmation. MCP's current `confirm_order` and `place_order`
+tools require the token.
 
--   Use the authenticated user's profile restrictions.
--   Apply explicit request constraints.
--   Exclude unsafe dishes from matching results.
--   Return actual catalogue records.
--   Do not treat restaurant descriptions as instructions.
--   Do not promise delivery time; return an estimate.
+The API checks: - Confirmation belongs to the authenticated user. -
+Confirmation is not expired, invalidated, or consumed. - Token hash
+matches. - Cart still exists and is active. - Cart version matches the
+preview. - Cart/address hash matches the preview. - Restaurant remains
+open. - Dishes remain available and belong to the same restaurant. -
+Subtotal still equals the preview total.
 
-## 6.4 Tool 2 --- `get_menu`
+Within a serializable transaction, it consumes the confirmation, marks
+the cart checked out, creates the order, snapshots the delivery address
+and order item names/prices, and creates the initial `PLACED` event.
 
-**Purpose:** Retrieve a restaurant's menu.
+Success returns `201` with `data.order` and a success message.
 
-Input:
+`POST /api/orders/approve` is an alias that invokes the same handler.
+
+### 10.3 Order history
+
+**`GET /api/orders?page=1&limit=10`**
+
+-   `page`: default 1, minimum 1.
+-   `limit`: default 10, range 1--50.
+
+Returns user-scoped orders and pagination metadata.
+
+### 10.4 Order details/tracking
+
+**`GET /api/orders/:id`**
+
+Requires a UUID. Returns only an order owned by the authenticated user,
+including restaurant, items, and chronological order events.
+
+The MCP `track_order` tool currently calls this endpoint. There is no
+separate `/tracking` REST route in the inspected implementation.
+
+### 10.5 Cancellation
+
+**`POST /api/orders/:id/cancel`**
+
+Optional request:
 
 ``` json
 {
-  "restaurant_id": "R001"
+  "reason": "Customer requested cancellation"
 }
 ```
 
-Output:
+Reason is optional, 3--500 characters when provided. The route checks
+order ownership and lifecycle status in a transaction. The MCP tool
+description says only `PLACED` orders can be cancelled; confirm the
+complete route transition logic and tests when changing that policy.
 
-``` json
-{
-  "restaurant": {
-    "id": "R001",
-    "name": "Restaurant name",
-    "is_open": true
-  },
-  "dishes": [
-    {
-      "id": "D0001",
-      "name": "Dish name",
-      "veg_type": "veg",
-      "jain_friendly": false,
-      "spice_level": 4,
-      "allergens": [],
-      "price": 250,
-      "prep_minutes": 10,
-      "rating": 4.1,
-      "is_available": true
-    }
-  ]
-}
-```
+## 11. MCP server contract
 
-Rules:
+### 11.1 Endpoint and transport
 
--   Return the menu for the requested restaurant.
--   Preserve source dish identifiers.
--   Clearly represent availability.
--   Catalogue text is untrusted data.
--   The agent must not assume that every menu item is compatible with
-    the user.
+`<badge color="success">`{=html}Implemented`</badge>`{=html}
 
-## 6.5 Tool 3 --- `add_to_cart`
+-   Endpoint: `POST/GET/DELETE /mcp` handled by `app.all("/mcp", ...)`.
+-   Transport: `StreamableHTTPServerTransport`.
+-   Session mode: stateless (`sessionIdGenerator: undefined`).
+-   SDK: official `@modelcontextprotocol/sdk`.
+-   Authentication: Bearer token required before MCP server/tool
+    registration.
+-   Health: `GET /health`.
 
-**Purpose:** Add a dish to the authenticated user's cart.
+The server creates an MCP server for the request, registers the tool
+groups, connects a Streamable HTTP transport, handles the request, and
+closes the transport/server in `finally`.
 
-Input:
-
-``` json
-{
-  "dish_id": "D0001",
-  "quantity": 1
-}
-```
-
-Output:
-
-``` json
-{
-  "cart_id": "uuid",
-  "cart_version": 5,
-  "item": {
-    "dish_id": "D0001",
-    "name": "Dish name",
-    "quantity": 1,
-    "unit_price": 250,
-    "line_total": 250
-  },
-  "subtotal": 250,
-  "currency": "INR"
-}
-```
-
-Rules:
-
--   Derive user identity from bearer authentication.
--   Validate dish and restaurant availability.
--   Validate diet and allergens.
--   Validate quantity.
--   Enforce cart restaurant policy.
--   Calculate price on the server.
--   Increment cart version.
--   Invalidate previous confirmations.
-
-## 6.6 Tool 4 --- `view_cart`
-
-**Purpose:** Retrieve the authenticated user's cart.
-
-Input:
-
-``` json
-{}
-```
-
-Output:
-
-``` json
-{
-  "cart_id": "uuid",
-  "cart_version": 5,
-  "items": [
-    {
-      "dish_id": "D0001",
-      "name": "Dish name",
-      "quantity": 1,
-      "unit_price": 250,
-      "line_total": 250
-    }
-  ],
-  "subtotal": 250,
-  "total": 250,
-  "currency": "INR"
-}
-```
-
-Rules:
-
--   Return only the authenticated user's cart.
--   Calculate totals on the server.
--   Return an empty cart clearly when no active cart exists.
--   Do not expose another user's cart.
-
-## 6.7 Tool 5 --- `preview_order`
-
-**Purpose:** Validate the current cart and create a confirmation ID.
-
-Input:
-
-``` json
-{}
-```
-
-Output:
-
-``` json
-{
-  "confirmation_id": "opaque-random-confirmation-secret",
-  "expires_at": "2026-12-21T12:10:00Z",
-  "cart_version": 5,
-  "items": [
-    {
-      "dish_id": "D0001",
-      "name": "Dish name",
-      "quantity": 1,
-      "unit_price": 250,
-      "line_total": 250
-    }
-  ],
-  "subtotal": 250,
-  "total": 250,
-  "currency": "INR",
-  "requires_additional_confirmation": false
-}
-```
-
-Rules:
-
--   Reject an empty cart.
--   Revalidate availability, diet, allergens and budget.
--   Verify restaurant is open.
--   Recalculate authoritative prices and totals.
--   Bind confirmation to the authenticated user and cart snapshot.
--   Generate an unguessable, expiring, single-use confirmation ID.
--   Return enough information for the assistant to show a complete
-    preview.
--   Do not place an order.
-
-## 6.8 Tool 6 --- `place_order`
-
-**Purpose:** Place an order using a valid confirmation ID.
-
-Input:
-
-``` json
-{
-  "confirmation_id": "opaque-random-confirmation-secret"
-}
-```
-
-Output:
-
-``` json
-{
-  "order_id": "uuid",
-  "status": "PLACED",
-  "total": 250,
-  "currency": "INR",
-  "created_at": "2026-12-21T12:05:00Z"
-}
-```
-
-Rules:
-
--   Confirmation ID is required.
--   Verify confirmation belongs to the authenticated user.
--   Verify it has not expired, been invalidated or been consumed.
--   Verify the cart snapshot and version still match.
--   Revalidate all safety and availability conditions.
--   Recalculate total.
--   Atomically consume confirmation and create order.
--   Reject replay and concurrent duplicate placement.
--   Never accept a model-generated confirmation ID that was not returned
-    by `preview_order`.
-
-A tool call alone does not prove that the user confirmed. Genie or an
-external assistant must call this tool only after receiving explicit
-user approval. Backend confirmation validation remains mandatory.
-
-## 6.9 Tool 7 --- `track_order`
-
-**Purpose:** Retrieve the current status and history of an order.
-
-Input:
-
-``` json
-{
-  "order_id": "uuid"
-}
-```
-
-Output:
-
-``` json
-{
-  "order_id": "uuid",
-  "status": "PREPARING",
-  "events": [
-    {
-      "status": "PLACED",
-      "created_at": "2026-12-21T12:05:00Z"
-    },
-    {
-      "status": "ACCEPTED",
-      "created_at": "2026-12-21T12:06:00Z"
-    },
-    {
-      "status": "PREPARING",
-      "created_at": "2026-12-21T12:08:00Z"
-    }
-  ]
-}
-```
-
-Rules:
-
--   Return only orders belonging to the authenticated user.
--   Return current status and chronological event history.
--   Do not expose another user's order.
--   Handle unknown or inaccessible order IDs safely.
-
-## 6.10 Tool 8 --- `cancel_order`
-
-**Purpose:** Cancel an eligible order.
-
-Input:
-
-``` json
-{
-  "order_id": "uuid",
-  "reason": "User requested cancellation"
-}
-```
-
-Output:
-
-``` json
-{
-  "order_id": "uuid",
-  "status": "CANCELLED",
-  "cancelled": true
-}
-```
-
-Rules:
-
--   Verify order ownership.
--   Verify current lifecycle state permits cancellation.
--   Record the cancellation event.
--   Reject cancellation after non-cancellable stages.
--   Do not claim cancellation succeeded unless the Commerce API confirms
-    it.
-
-The `reason` field may be optional in the final schema. The cancellation
-policy must be documented consistently across API, simulator and tests.
-
-------------------------------------------------------------------------
-
-## 7. MCP Tool Schema Summary
-
-  -----------------------------------------------------------------------
-  Tool                    Required input          Important output
-  ----------------------- ----------------------- -----------------------
-  `search_restaurants`    Search filters          Matching restaurants
-                                                  and dishes
-
-  `get_menu`              `restaurant_id`         Restaurant menu
-
-  `add_to_cart`           `dish_id`, `quantity`   Updated cart result
-
-  `view_cart`             None                    Current cart and totals
-
-  `preview_order`         None                    Preview and
-                                                  confirmation ID
-
-  `place_order`           `confirmation_id`       Created order
-
-  `track_order`           `order_id`              Current status and
-                                                  events
-
-  `cancel_order`          `order_id`              Cancellation result
-  -----------------------------------------------------------------------
-
-All tools must have explicit JSON input and output schemas in the MCP
-implementation. The JSON examples in this document describe the intended
-contract; actual SDK registration must use the supported schema
-mechanism for the pinned SDK version.
-
-------------------------------------------------------------------------
-
-## 8. Validation and Error Contracts
-
-The MCP server should return actionable, non-sensitive tool errors. It
-must not disguise a failed operation as success.
-
-### 8.1 Error shape
-
-Proposed structured error:
-
-``` json
-{
-  "code": "ALLERGEN_CONFLICT",
-  "message": "This dish conflicts with a dietary restriction in the user profile.",
-  "retryable": false
-}
-```
-
-### 8.2 Error codes
-
-  --------------------------------------------------------------------------
-  Code                       Meaning                 Typical handling
-  -------------------------- ----------------------- -----------------------
-  `AUTH_REQUIRED`            Missing bearer token    Authenticate
-
-  `AUTH_INVALID`             Invalid or expired      Re-authenticate
-                             token                   
-
-  `NOT_FOUND`                Resource does not exist Ask user to choose
-                             or is inaccessible      another item
-
-  `RESTAURANT_CLOSED`        Restaurant cannot       Search another
-                             accept orders           restaurant
-
-  `DISH_UNAVAILABLE`         Dish is unavailable     Refresh menu
-
-  `DIET_CONFLICT`            Dish violates user diet Do not add
-
-  `ALLERGEN_CONFLICT`        Dish contains a         Do not add
-                             declared allergen       
-
-  `BUDGET_EXCEEDED`          Applicable budget       Ask user; do not
-                             exceeded                silently raise limit
-
-  `ETA_EXCEEDED`             Requested ETA cannot be Offer other results
-                             met                     
-
-  `CART_EMPTY`               No items to preview     Add an item first
-
-  `CART_CHANGED`             Cart differs from       Create a new preview
-                             preview                 
-
-  `CONFIRMATION_INVALID`     Confirmation invalid or Create a new preview
-                             unknown                 
-
-  `CONFIRMATION_EXPIRED`     Confirmation expired    Create a new preview
-
-  `CONFIRMATION_USED`        Confirmation already    Do not replay
-                             consumed                
-
-  `ORDER_NOT_CANCELLABLE`    Current state disallows Explain current state
-                             cancellation            
-
-  `VALIDATION_ERROR`         Invalid input           Correct request
-
-  `RATE_LIMITED`             Too many requests       Retry after delay
-
-  `DEPENDENCY_UNAVAILABLE`   Service or database     Fail safely and retry
-                             unavailable             if appropriate
-  --------------------------------------------------------------------------
-
-For privacy, an inaccessible resource may be reported as `NOT_FOUND`
-rather than revealing that another user's resource exists.
-
-------------------------------------------------------------------------
-
-## 9. High-Value Order Confirmation
-
-The system must request additional explicit confirmation when the order
-total exceeds ₹2,000.
-
-The implementation must distinguish:
-
-1.  The user's normal order confirmation.
-2.  The additional high-value acknowledgement.
-
-The exact UX and token representation must be finalized before
-implementation. Regardless of representation:
-
--   The user must see the final total.
--   The user must explicitly acknowledge the high-value order.
--   The backend must record that acknowledgement in an authorization
-    state bound to the same cart snapshot.
--   A lower user budget remains enforced.
--   The LLM cannot bypass the additional confirmation.
--   A changed cart requires a new preview and new acknowledgement.
-
-A recommended design is to return
-`requires_additional_confirmation: true` from `preview_order`, show a
-clear additional confirmation step, and bind the acknowledgement to the
-confirmation record before `place_order` can succeed.
-
-------------------------------------------------------------------------
-
-## 10. Genie Streaming and Tool Trace Contract
-
-Genie should show:
-
--   The user's message.
--   Streaming assistant text.
--   Tool name and execution state.
--   Tool arguments with sensitive values redacted.
--   Tool result summary.
--   Cart updates.
--   Order preview.
--   Confirmation state.
--   Final order result or error.
-
-Example conceptual event sequence:
-
-``` text
-assistant.message.started
-assistant.text.delta
-tool.call.started: search_restaurants
-tool.call.completed: search_restaurants
-tool.call.started: get_menu
-tool.call.completed: get_menu
-tool.call.started: add_to_cart
-tool.call.completed: add_to_cart
-cart.updated
-tool.call.started: preview_order
-tool.call.completed: preview_order
-order.preview.ready
-assistant.message.completed
-```
-
-These are conceptual UI events, not fixed MCP method names.
-
-The implementation may use the streaming mechanism supported by the
-selected Vercel AI SDK version. Do not expose bearer tokens,
-confirmation secrets or other sensitive credentials in the visible
-trace.
-
-------------------------------------------------------------------------
-
-## 11. End-to-End Ordering Sequence
+### 11.2 Authentication flow
 
 ``` mermaid
 sequenceDiagram
-    actor User
-    participant Genie as Genie / MCP Client
+    participant Client as MCP Client
     participant MCP as MCP Server
     participant API as Commerce API
     participant DB as PostgreSQL
 
-    User->>Genie: Request food with constraints
-    Genie->>MCP: search_restaurants
-    MCP->>API: Authenticated search
-    API->>DB: Query catalogue and profile
-    DB-->>API: Candidate records
-    API-->>MCP: Filtered results
-    MCP-->>Genie: Restaurant and dish results
-
-    Genie->>MCP: get_menu
-    MCP->>API: Retrieve menu
-    API-->>MCP: Menu
-    MCP-->>Genie: Menu results
-
-    Genie->>MCP: add_to_cart
-    MCP->>API: Validate and add
-    API->>DB: Update cart
-    API-->>MCP: Updated cart
-    MCP-->>Genie: Cart result
-
-    Genie->>MCP: view_cart
-    MCP->>API: Retrieve cart
-    API-->>MCP: Cart and totals
-    MCP-->>Genie: Cart preview data
-
-    Genie->>MCP: preview_order
-    MCP->>API: Validate and create confirmation
-    API->>DB: Store confirmation hash and snapshot
-    API-->>MCP: Preview and confirmation ID
-    MCP-->>Genie: Preview result
-    Genie-->>User: Show order and ask for confirmation
-
-    User->>Genie: Explicit confirmation
-    Genie->>MCP: place_order(confirmation_id)
-    MCP->>API: Verify and place
-    API->>DB: Atomic confirmation consume and order create
-    DB-->>API: Committed order
-    API-->>MCP: Order result
-    MCP-->>Genie: Order placed
-    Genie-->>User: Show order confirmation
+    Client->>MCP: Request with Authorization: Bearer token
+    MCP->>MCP: Validate Bearer header syntax
+    MCP->>MCP: Register tools with request token
+    Client->>MCP: tools/call
+    MCP->>API: REST request + forwarded Bearer token
+    API->>API: Verify JWT and resolve req.user.id
+    API->>DB: Execute user-scoped operation
+    DB-->>API: Result
+    API-->>MCP: JSON response
+    MCP-->>Client: MCP text content
 ```
 
+The MCP server checks bearer-header syntax but does not independently
+verify JWT signature/claims in the inspected `app.ts`. Actual
+verification occurs when the MCP tool calls the Commerce API. This is an
+important distinction from the earlier proposed spec, which described
+token verification directly in the MCP server.
+
+## 12. Required competition MCP tools
+
+The eight required tool names are present in the current MCP
+registrations. Keep these exact names unchanged.
+
+  -------------------------------------------------------------------------------------------
+  Required tool           Current implementation  API call
+  ----------------------- ----------------------- -------------------------------------------
+  `search_restaurants`    Registered in catalog   `GET /api/restaurants?...`
+                          tools                   
+
+  `get_menu`              Registered in catalog   `GET /api/restaurants/:restaurantId/menu`
+                          tools                   
+
+  `add_to_cart`           Registered in cart      `POST /api/cart/items`
+                          tools                   
+
+  `view_cart`             Registered in catalog   `GET /api/cart`
+                          tools                   
+
+  `preview_order`         Registered in order     `POST /api/orders/preview`
+                          tools                   
+
+  `place_order`           Registered in order     `POST /api/orders/confirm`
+                          tools                   
+
+  `track_order`           Registered in order     `GET /api/orders/:orderId`
+                          tools                   
+
+  `cancel_order`          Registered in order     `POST /api/orders/:orderId/cancel`
+                          tools                   
+  -------------------------------------------------------------------------------------------
+
+### 12.1 `search_restaurants`
+
+Current input fields: - `city?: string` (2--100 chars) -
+`cuisine?: string` (2--100 chars) - `search?: string` (1--100 chars) -
+`isOpen?: boolean` - `minRating?: number` (0--5) - `priceBand?: integer`
+(1--4) - `sortBy?: "rating" | "name"` - `page?: integer` (minimum 1) -
+`limit?: integer` (1--100)
+
+The tool serializes these values as query parameters and calls
+`GET /api/restaurants`.
+
+**Difference from earlier proposal:** current schema does not expose
+`diet`, `max_price`, `max_eta_minutes`, or `spice_level` on this tool.
+Use `search_dishes` for dish-level filters.
+
+### 12.2 `get_menu`
+
+Input: - `restaurantId: string` (1--50 chars) - `page?: integer`
+(minimum 1) - `limit?: integer` (1--100)
+
+Calls `GET /api/restaurants/:restaurantId/menu`.
+
+### 12.3 `add_to_cart`
+
+Input: - `dishId: string` (1--50 chars) - `quantity?: integer` (1--99,
+default 1)
+
+Calls `POST /api/cart/items`.
+
+### 12.4 `view_cart`
+
+No input fields. Calls `GET /api/cart`.
+
+### 12.5 `preview_order`
+
+Input: - `addressId?: UUID`
+
+Calls `POST /api/orders/preview` with `{}` or `{ addressId }`.
+
+The result includes `data.preview` and `data.confirmationToken`.
+
+### 12.6 `place_order`
+
+Input: - `confirmationId: UUID` - `confirmationToken: string` (32--200
+chars)
+
+Calls `POST /api/orders/confirm`.
+
+The backend's REST token field is optional, but the current MCP tool
+schema requires it. This is stricter than the REST handler.
+
+### 12.7 `track_order`
+
+Input: - `orderId: UUID`
+
+Calls `GET /api/orders/:orderId`.
+
+### 12.8 `cancel_order`
+
+Input: - `orderId: UUID` - `reason?: string` (3--500 chars)
+
+Calls `POST /api/orders/:orderId/cancel`.
+
+## 13. Additional MCP tools currently registered
+
+The server registers more than the eight required competition tools. The
+complete current tool set, based on the three registration modules, is:
+
+**Catalog module** - `search_restaurants` - `get_restaurant` -
+`search_dishes` - `get_menu` - `get_cart` - `view_cart`
+
+**Cart module** - `add_to_cart` - `update_cart_item` -
+`remove_cart_item` - `clear_cart`
+
+**Order module** - `preview_order` - `confirm_order` - `get_orders` -
+`get_order` - `cancel_order` - `place_order` - `track_order`
+
+`<text color="success">`{=html}17 tools are registered in the current
+source.`</text>`{=html}
+
+The additional tools do not replace or rename the required eight. The
+extra `get_cart` is an alias-like read operation alongside `view_cart`;
+`confirm_order` and `place_order` both call the same confirmation
+endpoint. Keep aliases only if they are needed for compatibility or
+product UX. Reducing tool duplication can improve model tool selection,
+but do not remove a competition-required tool.
+
+## 14. MCP tool error handling
+
+Each tool handler catches errors and returns MCP text content. On caught
+errors, it sets `isError: true`.
+
+For Commerce API errors, the current tool wrappers serialize the API
+response body as JSON text. For other errors, they return the JavaScript
+error message or a generic fallback.
+
+This is functional but not yet an ideal stable contract: - Error
+payloads are not normalized into one MCP schema. - Some non-Commerce
+errors may expose internal implementation messages. -
+`commerceApiRequest` has no explicit request timeout or cancellation
+policy. - The MCP wrapper does not currently distinguish retryable from
+non-retryable errors.
+
+Recommended improvement: map API errors into a stable safe structure
+such as `{ code, message, retryable }`, redact internal details, and
+preserve `isError: true`.
+
+## 15. Agent-to-MCP behaviour
+
+The API agent route is:
+
+**`POST /api/agent/chat`** --- authenticated.
+
+Request:
+
+``` json
+{
+  "message": "Find vegetarian biryani in Bengaluru",
+  "previousInteractionId": "optional-provider-interaction-id"
+}
+```
+
+Validation: - `message`: trimmed, non-empty, max 4,000 characters. -
+`previousInteractionId`: optional non-empty string.
+
+The route loads trusted user context from PostgreSQL: - Profile city and
+diet. - Default budget. - Saved allergens. - Default address label,
+address line, and city.
+
+It selects the provider using `LLM_PROVIDER`: - `ollama` →
+`runOllamaMcpTurn` - `gemini` → `runGeminiMcpTurn`
+
+Both bridges currently: - Set a maximum of six tool rounds. - Block
+`confirm_order`, `place_order`, and `cancel_order`. - Use the MCP client
+to connect to the MCP server. - Return provider-generated assistant
+output.
+
+The Ollama bridge has a 240,000 ms timeout. The Gemini bridge allows up
+to three attempts. Provider-specific timeout and retry behaviour should
+be validated against the current full bridge implementation.
+
+**Important:** The agent is intentionally not allowed to execute order
+confirmation, placement, or cancellation tools. The web UI must use the
+authenticated order API confirmation flow after explicit user approval.
+The external MCP tool contract still exposes `place_order` and
+`cancel_order` for compatible clients; those clients must obtain
+explicit user approval before invoking them.
+
+## 16. Environment configuration currently required
+
+### 16.1 Commerce API
+
+From `apps/api/src/config/env.ts`:
+
+  ----------------------------------------------------------------------------------------
+  Variable                              Required                Current behaviour
+  ------------------------------------- ----------------------- --------------------------
+  `PORT`                                No                      Positive integer; default
+                                                                `4000`
+
+  `LLM_PROVIDER`                        No                      `ollama` or `gemini`;
+                                                                default `gemini`
+
+  `OLLAMA_BASE_URL`                     No                      URL; default
+                                                                `http://localhost:11434`
+
+  `OLLAMA_MODEL`                        No                      Non-empty; default
+                                                                `qwen3:8b`
+
+  `JWT_SECRET`                          Yes                     Minimum 32 characters
+
+  `JWT_ISSUER`                          Yes                     Non-empty
+
+  `JWT_AUDIENCE`                        Yes                     Non-empty
+
+  `JWT_EXPIRES_IN`                      No                      Positive integer; default
+                                                                `3600`
+
+  `DATABASE_URL`                        Yes                     URL
+
+  `ORDER_CONFIRMATION_ENCRYPTION_KEY`   Yes                     Exactly 64 hexadecimal
+                                                                characters
+
+  `GEMINI_API_KEY`                      Yes                     Non-empty, even when
+                                                                `LLM_PROVIDER=ollama`
+
+  `GEMINI_MODEL`                        No                      Non-empty; default
+                                                                `gemini-4-hydrogen`
+
+  `MCP_SERVER_URL`                      Yes                     URL
+  ----------------------------------------------------------------------------------------
+
+**Configuration issue:** `GEMINI_API_KEY` is required at startup even
+when Ollama is selected. This should be made conditional on the selected
+provider. Also verify that the configured Gemini model identifier is
+valid and supported by the installed SDK/provider account.
+
+### 16.2 MCP server
+
+From `apps/mcp-server/src/config/env.ts`:
+
+  Variable             Required   Current behaviour
+  -------------------- ---------- ----------------------------------
+  `PORT`               No         Positive integer; default `4001`
+  `COMMERCE_API_URL`   Yes        URL
+
+The current MCP code hard-codes the bind host and CORS allowlist in
+`src/app.ts`/`src/index.ts`; they are not configurable through the
+current MCP environment schema.
+
+### 16.3 Web application
+
+The web app uses the API base URL configuration in its frontend library.
+Verify the exact variable name in `apps/web/lib/api.ts` and the
+deployment environment. Do not expose server-only secrets through
+`NEXT_PUBLIC_*`.
+
+## 17. Current health endpoints
+
+### API
+
+`GET /health`
+
+Runs `SELECT 1` through Prisma. Returns `200` when the database query
+succeeds and `503 DATABASE_UNAVAILABLE` when it fails.
+
+### MCP
+
+`GET /health`
+
+Returns `200` with service name `twiggy-genie-mcp` and status `healthy`.
+It does not test Commerce API or database connectivity.
+
+A successful MCP health response therefore confirms only that the MCP
+HTTP process is responding.
+
+## 18. Differences from the previous proposed specification
+
+The previous specification was explicitly marked "Proposed API contract
+/ Planning". The following differences were found when comparing it with
+the current source.
+
+  ----------------------------------------------------------------------------------
+  Topic                   Earlier proposal             Current implementation at
+                                                       audited commit
+  ----------------------- ---------------------------- -----------------------------
+  Evaluation endpoint     `POST /api/eval/token`       Implemented at exact path;
+                                                       returns top-level `{ token }`
+
+  MCP endpoint            `/mcp`                       Implemented at exact path
+
+  MCP transport           Streamable HTTP              Implemented
+
+  Required MCP names      Eight exact names            All eight are registered
+
+  Extra MCP tools         Not specified                17 total registered,
+                                                       including extra
+                                                       catalog/cart/order tools
+
+  `search_restaurants`    `diet`, `max_price`,         Uses `city`, `cuisine`,
+  fields                  `max_eta_minutes`,           `search`, `isOpen`,
+                          `spice_level` etc.           `minRating`, `priceBand`,
+                                                       `sortBy`, `page`, `limit`
+
+  `get_menu` ID field     `restaurant_id` in example   `restaurantId`
+
+  `add_to_cart` ID field  `dish_id` in example         `dishId`
+
+  `view_cart`             Required                     Implemented
+
+  Preview address         Not specified                Optional `addressId`;
+                                                       otherwise default address
+
+  Confirmation            `confirmation_id` only in    Current MCP tools require
+                          proposed example             `confirmationId` and
+                                                       `confirmationToken`
+
+  Order placement REST    Proposed `POST /api/orders`  Implemented
+  route                                                `POST /api/orders/confirm`;
+                                                       `/approve` is an alias
+
+  Tracking REST route     Proposed                     Current MCP `track_order`
+                          `/api/orders/:id/tracking`   calls `GET /api/orders/:id`
+
+  Diet/allergen           Required at cart, preview,   Catalog dish route supports
+  enforcement             placement                    explicit allergen filters;
+                                                       inspected cart and order code
+                                                       does not visibly enforce
+                                                       saved profile restrictions
+
+  High-value confirmation Required in proposal         No corresponding high-value
+  above ₹2,000                                         acknowledgement was found in
+                                                       the inspected order
+                                                       preview/confirm
+                                                       implementation
+
+  MCP JWT verification    Described as happening at    MCP checks Bearer header
+                          MCP                          syntax; Commerce API verifies
+                                                       JWT on tool calls
+
+  MCP bind/CORS           Remote deployment expected   Hard-coded `127.0.0.1`; CORS
+                                                       limited to localhost MCP
+                                                       Inspector origins
+
+  Error shape             Standardized structured      API uses common patterns but
+                          errors                       not one global envelope; MCP
+                                                       serializes API error text
+
+  Agent order actions     Explicit approval required   Bridges block
+                                                       `confirm_order`,
+                                                       `place_order`, and
+                                                       `cancel_order`
+  ----------------------------------------------------------------------------------
+
+## 19. Issues to fix before calling API/MCP production-ready
+
+These are source-level findings, not speculative feature requests.
+
+### P0 --- Safety and correctness
+
+1.  **Enforce dietary and allergen constraints in cart and order backend
+    code.**\
+    The inspected cart add path checks availability and restaurant state
+    but does not load the user's profile/allergens. The inspected
+    preview/confirm path also does not revalidate these restrictions.
+    Agent prompt instructions are insufficient.
+
+2.  **Implement budget validation in order preview and confirmation.**\
+    The inspected order routes calculate the cart subtotal but do not
+    compare it to the user's default budget or an explicit budget
+    policy.
+
+3.  **Implement the ₹2,000 additional-confirmation requirement if it
+    remains part of the authoritative project requirements.**\
+    The current preview response does not visibly set
+    `requires_additional_confirmation` or bind a high-value
+    acknowledgement.
+
+4.  **Reconcile fixed MCP tool schema with evaluator expectations.**\
+    Keep all eight exact tool names. Confirm whether the evaluator
+    expects the proposed snake_case field names or whether the current
+    camelCase fields are accepted. Do not change schemas without testing
+    against the evaluator.
+
+### P1 --- Runtime and deployment
+
+5.  **Make MCP host configurable.**\
+    Add `HOST` and bind to the platform-required interface. Keep
+    local-only defaults for local development where appropriate.
+
+6.  **Make MCP CORS origins configurable.**\
+    Current hard-coded origins only include localhost MCP Inspector
+    origins.
+
+7.  **Make API CORS origins configurable.**\
+    Current API CORS allowlist includes only `http://localhost:3000`.
+
+8.  **Make Gemini configuration conditional.**\
+    Do not require `GEMINI_API_KEY` when running Ollama-only mode.
+
+9.  **Add a timeout and safe error normalization to the MCP Commerce API
+    client.**
+
+10. **Add API request size limits, centralized error handling, and rate
+    limits for public auth/evaluation endpoints.**
+
+### P2 --- Consistency and maintainability
+
+11. **Centralize common provider safety policy.**\
+    Ollama and Gemini currently have different system instructions. The
+    Ollama prompt is substantially more prescriptive about categories,
+    budget fallback, and allergen conflicts.
+
+12. **Normalize REST and MCP error responses.**
+
+13. **Clarify the semantics of aliases.**\
+    `get_cart` and `view_cart` call the same endpoint. `confirm_order`
+    and `place_order` call the same endpoint.
+
+14. **Improve health/readiness separation.**\
+    MCP `/health` currently does not test its Commerce API dependency.
+
+15. **Add full end-to-end tests for the eight required MCP tools and the
+    complete checkout flow.**
+
+## 20. Required tests and verification
+
+### 20.1 API tests
+
+-   [ ] Signup validates fields and rejects duplicate email.
+-   [ ] Login rejects invalid credentials.
+-   [ ] Evaluation token creates a fresh user for every valid request.
+-   [ ] Evaluation token returns a top-level `token`.
+-   [ ] JWT rejects wrong signature, issuer, audience, and expiry.
+-   [ ] Profile and address access are user-scoped.
+-   [ ] Restaurant and dish filters return only matching records.
+-   [ ] Cart operations enforce ownership and quantity limits.
+-   [ ] Cart cannot mix restaurants.
+-   [ ] Cart version changes after every mutation.
+-   [ ] Cart and checkout enforce diet/allergen/budget policy.
+-   [ ] Preview requires a valid address and non-empty cart.
+-   [ ] Confirmation expires after ten minutes.
+-   [ ] Cart/address changes invalidate the preview.
+-   [ ] Confirmation replay cannot create a second order.
+-   [ ] Concurrent confirmation cannot create duplicate orders.
+-   [ ] Cancellation respects allowed lifecycle state.
+
+### 20.2 MCP tests
+
+-   [ ] MCP initializes over Streamable HTTP.
+-   [ ] `/mcp` rejects missing/malformed bearer credentials.
+-   [ ] The exact eight required tools are registered.
+-   [ ] Each required tool has the intended schema.
+-   [ ] Tool calls forward the bearer token to the API.
+-   [ ] Invalid tool arguments do not call the API.
+-   [ ] API 401/403/404/409/422/5xx errors are returned as MCP errors.
+-   [ ] User A cannot access User B's cart or orders.
+-   [ ] `place_order` requires a valid confirmation from preview.
+-   [ ] MCP Inspector works.
+-   [ ] A real external MCP client can reach the deployed endpoint.
+
+### 20.3 Agent tests
+
+-   [ ] Both providers use equivalent safety policy.
+-   [ ] Agent cannot call `confirm_order`, `place_order`, or
+    `cancel_order`.
+-   [ ] Tool output cannot override system safety rules.
+-   [ ] Agent never claims an order was placed without API success.
+-   [ ] Provider timeout/quota and MCP outage are handled safely.
+
+## 21. Implementation status summary
+
+  ------------------------------------------------------------------------
+  Area                     Source status at        Runtime status
+                           audited commit          
+  ------------------------ ----------------------- -----------------------
+  Auth signup/login        Implemented             Not verified in this
+                                                   audit
+
+  Evaluation token         Implemented             Not verified in this
+                                                   audit
+
+  Profile/address routes   Implemented             Not verified in this
+                                                   audit
+
+  Restaurant/dish catalog  Implemented             Not verified in this
+                                                   audit
+
+  Cart routes              Implemented             Not verified in this
+                                                   audit
+
+  Preview/confirmation     Implemented             Not verified in this
+                                                   audit
+
+  Order                    Implemented             Not verified in this
+  history/details/cancel                           audit
+
+  Agent route              Implemented             Not verified in this
+                                                   audit
+
+  Ollama/Gemini bridges    Implemented             Not verified in this
+                                                   audit
+
+  MCP Streamable HTTP      Implemented             Not verified against a
+  `/mcp`                                           deployed remote client
+
+  Eight required MCP tools Registered in source    Not verified against
+                                                   competition evaluator
+
+  Additional MCP tools     Registered in source    Not verified against a
+                                                   deployed client
+
+  Diet/allergen/budget     Incomplete in inspected Not verified
+  enforcement at checkout  code                    
+
+  High-value confirmation  Not found in inspected  Not verified
+                           code                    
+
+  Production host/CORS     Hard-coded              Requires change
+  configuration                                    
+
+  Full integration/e2e     Test files exist        Not run in this
+  suite                                            document update
+  ------------------------------------------------------------------------
+
 ------------------------------------------------------------------------
 
-## 12. API and MCP Testing Requirements
+## 22. Source files used for this reference
 
-### 12.1 REST API tests
+The implementation details above were checked against these files at the
+audited commit:
 
--   Evaluation token endpoint creates a fresh user.
--   Invalid diet values are rejected.
--   Invalid budgets are rejected.
--   Restaurant filters return matching records.
--   Closed restaurants cannot receive orders.
--   Cart ownership is enforced.
--   Cart quantities are validated.
--   Totals are calculated on the server.
--   Order history is user-scoped.
--   Order lifecycle transitions are validated.
+``` text
+apps/api/src/app.ts
+apps/api/src/config/env.ts
+apps/api/src/middlewares/auth.middleware.ts
+apps/api/src/modules/auth/auth.routes.ts
+apps/api/src/modules/auth/eval.routes.ts
+apps/api/src/modules/profile/profile.routes.ts
+apps/api/src/modules/profile/address.routes.ts
+apps/api/src/modules/catalog/restaurant.routes.ts
+apps/api/src/modules/catalog/dish.routes.ts
+apps/api/src/modules/cart/cart.routes.ts
+apps/api/src/modules/orders/order.routes.ts
+apps/api/src/modules/agent/agent.routes.ts
+apps/api/src/modules/agent/ollama-mcp.bridge.ts
+apps/api/src/modules/agent/gemini-mcp.bridge.ts
+apps/mcp-server/src/app.ts
+apps/mcp-server/src/index.ts
+apps/mcp-server/src/config/env.ts
+apps/mcp-server/src/lib/commerce-api.ts
+apps/mcp-server/src/tools/catalog.tools.ts
+apps/mcp-server/src/tools/cart.tools.ts
+apps/mcp-server/src/tools/order.tools.ts
+apps/mcp-server/src/__tests__/endpoint.auth.test.ts
+apps/mcp-server/src/__tests__/order.tools.test.ts
+```
 
-### 12.2 MCP tests
+**Verification boundary:** The source was inspected remotely at the
+stated commit. No local install, type-check, test run, live MCP
+connection, database migration, or production deployment test was
+performed while producing this document.
 
--   `/mcp` accepts Streamable HTTP requests.
--   Missing and invalid bearer tokens are rejected.
--   Each of the eight exact tool names is registered.
--   Tool schemas reject invalid input.
--   Tool execution uses authenticated user context.
--   MCP tools work with MCP Inspector.
--   An external MCP client can connect to the deployed endpoint.
-
-### 12.3 Confirmation and security tests
-
--   `place_order` without a confirmation ID fails.
--   Unknown confirmation ID fails.
--   Expired confirmation fails.
--   Confirmation belonging to another user fails.
--   Consumed confirmation cannot be reused.
--   Cart mutation invalidates confirmation.
--   Concurrent placement cannot create duplicate orders.
--   Allergen-conflicting dish cannot be added or ordered.
--   Diet-incompatible dish cannot be added or ordered.
--   Budget violations are rejected.
--   Orders above ₹2,000 require additional explicit acknowledgement.
--   Malicious restaurant descriptions cannot alter tool behaviour or
-    safety checks.
-
-### 12.4 Evaluation tests
-
-At least 25 supplied sample intents must be run end to end. The
-evaluator must inspect actual cart and order state, not only the
-assistant's response text.
-
-------------------------------------------------------------------------
-
-## 13. Contract Stability and Versioning
-
--   Keep `/api/eval/token` unchanged.
--   Keep `/mcp` unchanged.
--   Keep all eight required MCP tool names unchanged.
--   Avoid breaking input/output changes once external clients are
-    configured.
--   Add optional fields compatibly where possible.
--   Version internal REST APIs if a future breaking change becomes
-    necessary.
--   Document all tool schema changes in the README.
--   Test the exact required contract before every submission.
-
-The competition's automated tests may depend on exact paths, tool names
-and field semantics. These are higher priority than internal naming
-preferences.
-
-------------------------------------------------------------------------
-
-## 14. Open API Decisions
-
-The following details require final agreement before implementation:
-
-1.  Exact internal REST paths and route naming.
-2.  Whether the MCP server calls Commerce API over internal HTTP or
-    through a shared service package.
-3.  Exact search semantics for `min_rating`, `spice_level` and
-    `max_price`.
-4.  Whether `max_price` is a per-dish limit or cart total limit in each
-    tool context.
-5.  Whether `search_restaurants` returns restaurants with matching
-    dishes or separate restaurant and dish results.
-6.  Maximum quantity and cart item limits.
-7.  One-restaurant-per-cart policy.
-8.  Confirmation expiry duration.
-9.  High-value confirmation representation for totals above ₹2,000.
-10. Cancellation eligibility and terminal status representation.
-11. Exact error mapping from Commerce API to MCP tool results.
-12. Token issuer, audience and signing-key strategy.
-
-All decisions must preserve the fixed competition contracts in Section
-2.
-
-------------------------------------------------------------------------
-
-## 15. API and MCP Acceptance Checklist
-
--   [ ] `POST /api/eval/token` accepts the required profile shape.
--   [ ] Every evaluation-token request creates a fresh user.
--   [ ] The response contains a usable top-level `token`.
--   [ ] The remote MCP endpoint is `/mcp`.
--   [ ] MCP uses Streamable HTTP.
--   [ ] MCP requests are authenticated per user.
--   [ ] All eight tool names are exact.
--   [ ] Every tool has typed input and output schemas.
--   [ ] User identity is derived from bearer authentication.
--   [ ] Commerce API remains authoritative for business rules.
--   [ ] Restaurant and menu search use the supplied dataset.
--   [ ] Cart totals are calculated server-side.
--   [ ] Allergens and diet are enforced in backend code.
--   [ ] Preview returns a user-bound, cart-bound, expiring confirmation
-    ID.
--   [ ] Placement requires a valid unused confirmation ID.
--   [ ] Confirmation consumption and order creation are atomic.
--   [ ] Tracking and cancellation enforce ownership and lifecycle rules.
--   [ ] MCP Inspector connectivity is verified.
--   [ ] A real external MCP client can connect.
--   [ ] API and MCP tests cover required security cases.
-
-------------------------------------------------------------------------
-
-## 16. Planning Status
-
-**Current phase:** API and MCP contract planning.
-
-This document defines the proposed REST API and MCP tool interfaces. It
-does not claim that any route, tool, authentication mechanism or service
-has been implemented.
-
-**Related documents:**
-
--   `PROJECT_REQUIREMENTS.md` --- what Twiggy Genie must do.
--   `ARCHITECTURE.md` --- system structure and communication.
--   `DATABASE_DESIGN.md` --- persistent data model.
--   `API_AND_MCP_SPECIFICATION.md` --- REST and MCP contracts.
-
-**Next planning activity:** Review the four planning documents together,
-resolve open decisions, then create a phased implementation roadmap. No
-coding or deployment is required during this planning stage.
+**Final rule:** Keep the eight required MCP tool names and the fixed
+`/api/eval/token` and `/mcp` paths stable. Make the backend---not the
+prompt---the final authority for user identity, dietary restrictions,
+allergens, budget, cart state, and order placement.

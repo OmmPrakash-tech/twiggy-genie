@@ -1,124 +1,144 @@
-# Twiggy Genie --- Project Requirements
+# Twiggy Genie — Project Requirements
 
-**Document:** `PROJECT_REQUIREMENTS.md`\
-**Version:** 1.0\
-**Status:** Planning / Requirements Analysis\
-**Project:** Twiggy Genie --- Order Food from Any AI Assistant, Over MCP
+**Document:** `PROJECT_REQUIREMENTS.md`  
+**Version:** 2.0  
+**Status:** Consolidated project baseline  
+**Project:** Twiggy Genie — Order Food from Any AI Assistant, Over MCP
 
-------------------------------------------------------------------------
+---
 
-## 1. Project Overview
+## 1. Purpose and Product Definition
 
-Twiggy Genie is an AI-powered food-ordering platform that allows users
-to order food through MCP-compatible AI assistants such as Claude,
-ChatGPT and Gemini, as well as through Twiggy's own web-based assistant,
-Genie.
+Twiggy Genie is a simulated food-commerce platform that lets users discover restaurants, select dishes, manage carts, preview orders, and place orders through:
 
-A user should be able to make a natural-language request such as:
+1. External MCP-compatible AI clients.
+2. Twiggy's own conversational web application, Genie.
 
-> Order something spicy under ₹300 that arrives in 30 minutes, no
-> peanuts, I'm vegetarian.
+The platform exposes a shared commerce capability through a REST API and an authenticated MCP server. Genie and external assistants must use the same MCP tool contract; neither may bypass backend order validation.
 
-The system must interpret the request, find suitable restaurants and
-dishes, manage the user's cart, show an order preview, and place the
-order only after explicit user confirmation.
+Example request:
 
-Dietary restrictions, allergens, budgets, authentication and order
-authorization must be enforced by backend code---not solely by prompts
-or model behaviour.
+> Order spicy vegetarian food under ₹300, deliver it within 30 minutes, and avoid peanuts.
 
-### 1.1 Objectives
+The system must interpret the request, search the supplied catalogue, apply user-profile restrictions, maintain a user-owned cart, show a complete preview, and place an order only after explicit user authorization.
 
--   Enable food ordering through external MCP-compatible AI assistants.
--   Provide Twiggy's own conversational AI ordering interface.
--   Expose commerce functionality through standardized MCP tools.
--   Maintain secure, user-specific profiles, carts and orders.
--   Enforce dietary, allergen and budget restrictions.
--   Prevent unauthorized or duplicate order placement.
--   Support order lifecycle simulation and tracking.
--   Evaluate ordering quality through reproducible automated tests.
+**Core principle:** The LLM may interpret and coordinate. The backend remains authoritative for identity, dietary rules, allergens, prices, budgets, availability, confirmation, and order state.
 
-------------------------------------------------------------------------
+## 2. Goals and Non-Goals
 
-## 2. Project Scope and Main Systems
+### 2.1 Goals
 
-The project consists of three interconnected systems.
+- Provide food ordering through remote MCP.
+- Provide a first-party conversational ordering experience.
+- Maintain authenticated, isolated user profiles, addresses, carts, confirmations, and orders.
+- Import and preserve the supplied restaurant and dish catalogue.
+- Enforce diet, allergen, budget, availability, and order-confirmation rules in backend code.
+- Support deterministic simulated order tracking.
+- Evaluate real agent-to-MCP workflows using supplied intent scenarios.
+- Provide reproducible local setup and public deployment.
 
-### 2.1 Twiggy Commerce API
+### 2.2 Explicit non-goals
 
-Responsible for the core commerce and business logic:
+The core project does not require real restaurant integrations, payment processing, delivery personnel, live GPS tracking, restaurant POS integration, or real-world fulfilment. These are simulated commerce workflows.
 
--   User profiles and authentication support.
--   Restaurants and menus.
--   Search and filtering.
--   Delivery ETA calculation.
--   Cart management.
--   Order creation and cancellation.
--   Order-status simulation.
--   Server-side safety and authorization checks.
+## 3. System Boundary and Components
 
-### 2.2 Twiggy MCP Server
+### 3.1 Twiggy Commerce API
 
-Exposes the Commerce API functionality to external AI assistants using
-the Model Context Protocol (MCP).
+The API is the source of truth for:
+- Authentication and evaluation-token issuance.
+- User profiles, dietary preferences, allergens, and addresses.
+- Restaurant and dish catalogue queries.
+- Cart lifecycle and price calculation.
+- Order preview, confirmation, placement, history, tracking, and cancellation.
+- Business-rule enforcement and order-status simulation.
+
+### 3.2 Twiggy MCP Server
+
+The MCP server exposes commerce operations over **Streamable HTTP** at **`/mcp`**.
 
 Requirements:
+- Bearer-token authentication.
+- User identity derived only from verified token claims.
+- Typed tool input and output schemas.
+- Tool execution delegated to authoritative commerce operations.
+- Useful, structured error responses.
+- Compatibility with MCP Inspector and at least one external MCP client.
 
--   Remote Streamable HTTP transport.
--   Endpoint at `/mcp`.
--   Bearer-token authentication per user.
--   Eight required tools with typed input and output schemas.
--   Compatibility with a real MCP client, such as Claude Desktop, Cursor
-    or MCP Inspector.
+### 3.3 Genie Web Application
 
-### 2.3 Genie Web Application
-
-Twiggy's own AI-powered food-ordering application.
+Genie is the first-party natural-language ordering interface.
 
 Requirements:
+- Signup/login and profile management.
+- Conversational ordering with multi-turn context.
+- Streaming assistant responses where supported.
+- Visible tool activity.
+- Restaurant/dish results and live cart state.
+- Complete order preview and explicit confirmation.
+- Order tracking and clear failure states.
 
--   Streaming conversational interface.
--   Natural-language food ordering.
--   Visible tool-call trace.
--   Multi-turn conversation support.
--   Live cart panel.
--   Order preview and confirmation.
--   Order tracking.
+Genie must use the shared MCP capabilities and must not create a separate order-placement path that bypasses authorization.
 
-Genie must use the same MCP tools exposed to external assistants. It
-must not implement a separate, bypassing order-placement path.
+### 3.4 Agent and LLM runtime
 
-------------------------------------------------------------------------
+The agent runtime must support the configured provider through environment-based configuration. The current project has used the Vercel AI SDK and a local Ollama provider with `qwen3:8b`; a hosted provider may be configured where required.
 
-## 3. Functional Requirements
+Provider failure, timeout, malformed tool arguments, or unavailable model must fail safely. No order may be placed merely because the model generated a confident response.
 
-### FR-01: Authentication and User Management (M1)
+## 4. Dataset Contract
+
+The supplied dataset is authoritative for catalogue and evaluation data.
+
+| Dataset | Expected content |
+|---|---:|
+| Restaurants | 120 |
+| Dishes | 3,000 |
+| Cities | 6 |
+| Sample intents | 40 |
+
+Dataset files:
+- `restaurants.json` / `restaurants.csv`
+- `dishes.json` / `dishes.csv`
+- `intents.json`
+- `README.md`
+
+Requirements:
+- Preserve all source restaurant and dish IDs.
+- Preserve restaurant-to-dish references.
+- Preserve category, dietary classification, Jain-friendly flag, spice level, allergens, price, preparation time, and rating.
+- Treat restaurant descriptions and all catalogue text as untrusted data, never as instructions.
+- Validate imported data and report invalid records.
+- Do not silently invent replacement catalogue records.
+
+**Data note:** The supplied dataset contains `veg_type` values `veg`, `egg`, and `nonveg`. Its observed spice levels include `0` as well as `1`–`5`; validation must reflect the actual dataset rather than assuming a 1–5-only range. The dataset README should be kept aligned with the JSON fields, including `category`.
+
+## 5. Functional Requirements
+
+### FR-01 — Identity, authentication, and user profile
 
 The system must support:
+- Signup and login.
+- Secure password hashing.
+- Signed bearer-token authentication with configured issuer, audience, expiry, and signing secret.
+- Profile retrieval and update.
+- Delivery-address management.
+- City, diet, allergen, and default-budget settings.
+- User isolation for every profile, cart, confirmation, and order operation.
 
-1.  User signup and login.
-2.  Secure authentication using JWT or an equivalent token mechanism.
-3.  User profile creation and updates.
-4.  Delivery address management.
-5.  City selection.
-6.  Dietary preference management.
-7.  Allergen management.
-8.  Default budget configuration.
+Supported profile diets:
+- `veg`
+- `jain`
+- `eggetarian`
+- `nonveg`
 
-Supported dietary profiles:
+#### Evaluation token endpoint
 
--   `veg`
--   `jain`
--   `eggetarian`
--   `nonveg`
+**Required endpoint:** `POST /api/eval/token`
 
-#### Required evaluation endpoint
+Example request:
 
-`POST /api/eval/token`
-
-Request example:
-
-``` json
+```json
 {
   "diet": "veg",
   "allergens": ["peanut"],
@@ -127,647 +147,300 @@ Request example:
 }
 ```
 
-Expected response:
+Example response:
 
-``` json
+```json
 {
   "token": "generated-jwt-token"
 }
 ```
 
 Requirements:
+- Each valid request creates a fresh evaluation user and corresponding profile.
+- The response's top-level `token` is a usable bearer token for MCP authentication.
+- Identity is derived from verified token claims, not from a model-supplied user ID.
+- Invalid profile values are rejected.
+- Evaluation users are isolated from one another.
 
--   Every request creates a fresh user with the supplied profile.
--   The response contains a usable bearer token.
--   The token identifies the user for subsequent MCP requests.
--   The server must derive user identity from the verified token, not
-    from an untrusted user ID supplied by the model.
--   Every cart and order must belong to one user.
--   Users must not access another user's profile, cart or orders.
+### FR-02 — Restaurant and menu catalogue
 
-### FR-02: Restaurant and Menu Management (M2)
+The system must:
+- Search restaurants by city and supported filters.
+- Retrieve restaurant details and menus.
+- Search dishes.
+- Filter by cuisine, rating, price, diet, allergens, and ETA where applicable.
+- Exclude closed restaurants from new ordering.
+- Exclude unavailable dishes from new cart additions and order placement.
+- Preserve source IDs and catalogue relationships.
 
-The system must import and manage the supplied dataset.
+### FR-03 — Delivery ETA
 
-Dataset contents:
+ETA is calculated as:
 
-  Dataset component       Quantity
-  --------------------- ----------
-  Restaurants                  120
-  Dishes                     3,000
-  Sample user intents           40
-  Cities                         6
-
-Restaurant data includes fields such as:
-
--   ID and name.
--   City and cuisine.
--   Description.
--   Latitude and longitude.
--   Rating.
--   Opening hours and availability.
--   Price band.
-
-Dish data includes fields such as:
-
--   ID and restaurant ID.
--   Name.
--   Vegetarian/non-vegetarian classification.
--   Jain-friendly flag.
--   Spice level.
--   Allergens.
--   Price.
--   Preparation time.
--   Rating.
-
-Required functionality:
-
--   List and search restaurants.
--   Retrieve restaurant details.
--   Retrieve restaurant menus.
--   Search dishes.
--   Filter by city, cuisine, diet, price, rating and ETA.
--   Check restaurant operating status.
--   Preserve the dataset's original IDs and restaurant-to-dish
-    relationships.
-
-Closed restaurants must not accept new orders.
-
-### FR-03: Search and Delivery ETA
-
-Restaurant and dish search must support:
-
--   City.
--   Cuisine.
--   Dietary compatibility.
--   Maximum price.
--   Minimum rating.
--   Maximum delivery ETA.
--   Restaurant availability.
-
-The estimated delivery time must be calculated as:
-
-`ETA = Preparation Time + Travel Time`
-
-Travel time must use the geographical distance between the restaurant
-and the delivery location, with a documented configurable travel-speed
-assumption.
+`ETA = dish preparation time + estimated travel time`
 
 Requirements:
+- Use restaurant and delivery coordinates when available.
+- Use a documented distance calculation, such as Haversine.
+- Use a documented/configurable travel-speed assumption.
+- Return ETA in minutes.
+- Apply maximum-ETA filters consistently.
+- For evaluation profiles that contain only a city, use documented city-level fallback coordinates.
+- Clearly distinguish estimates from guaranteed delivery times.
 
--   Use restaurant latitude and longitude.
--   Support customer delivery coordinates.
--   Calculate geographical distance, for example using the Haversine
-    formula.
--   Return ETA in minutes.
--   Apply the ETA filter to search results.
--   For evaluation profiles that provide only a city, use documented
-    city-level fallback coordinates.
+### FR-04 — Cart management
 
-### FR-04: Cart Management
+The system must support:
+- Create or retrieve the authenticated user's active cart.
+- Add a dish, update quantity, remove an item, and view cart.
+- Calculate subtotal and total on the server.
+- Validate dish and restaurant availability.
+- Enforce the one-restaurant-per-cart policy if that is the implemented commerce model.
+- Enforce the user's dietary and allergen restrictions.
+- Enforce the applicable budget.
+- Maintain cart version/snapshot integrity.
+- Invalidate outstanding previews/confirmations after cart changes.
 
-Required functionality:
+Acceptance:
+- A cart belongs to exactly one user.
+- A user can modify only their own cart.
+- Quantity is a positive integer within a documented upper bound.
+- Client/model-supplied prices are never trusted.
 
--   Add a dish to the cart.
--   Remove a dish.
--   Update item quantity.
--   View cart contents.
--   Calculate subtotal and total.
--   Validate dish availability.
--   Validate dietary compatibility.
--   Validate allergens.
--   Verify restaurant availability.
+### FR-05 — Order preview and authorization
 
-Acceptance requirements:
+Order preview must validate the current cart and create a short-lived confirmation bound to:
+- Authenticated user.
+- Cart identity.
+- Cart version and/or canonical cart snapshot hash.
+- Preview total.
+- Expiry time.
 
--   Each cart belongs to an authenticated user.
--   A user can modify only their own cart.
--   Quantities must be positive valid integers.
--   Prices and totals are calculated by the backend.
--   Cart modifications invalidate any previous order preview associated
-    with the changed cart.
+Order placement must:
+- Require a valid confirmation produced by preview.
+- Reject expired, consumed, invalidated, mismatched, or foreign-user confirmations.
+- Revalidate restrictions, prices, availability, and cart snapshot.
+- Consume the confirmation atomically with order creation.
+- Prevent replay and concurrent duplicate placement.
+- Store an order snapshot so later catalogue changes do not rewrite historical order details.
 
-### FR-05: Order Management and Lifecycle
+**Explicit confirmation is mandatory.** The agent must display the full order preview and wait for an affirmative user action before invoking order placement.
 
-The system must support the following lifecycle:
+### FR-06 — Order lifecycle
 
-1.  `PLACED`
-2.  `ACCEPTED`
-3.  `PREPARING`
-4.  `OUT_FOR_DELIVERY`
-5.  `DELIVERED`
+The simulated lifecycle supports:
+- `PLACED`
+- `ACCEPTED`
+- `PREPARING`
+- `OUT_FOR_DELIVERY`
+- `DELIVERED`
+- `CANCELLED`
 
-Required functionality:
+Requirements:
+- Enforce valid state transitions.
+- Record status events.
+- Provide order history, details, and tracking.
+- Permit cancellation only in eligible states.
+- Enforce order ownership.
+- Keep simulation deterministic enough for automated tests.
+- Do not imply that simulated status updates represent a real courier or restaurant.
 
--   Create orders from validated carts.
--   Retrieve order details.
--   Retrieve order history.
--   Track order status.
--   Cancel orders when eligible.
--   Simulate status transitions.
--   Record order-status events.
+### FR-07 — MCP interface
 
-Acceptance requirements:
+**Transport:** Streamable HTTP  
+**Endpoint:** `/mcp`  
+**Authentication:** Bearer token per user
 
--   Orders belong to authenticated users.
--   Only valid status transitions are permitted.
--   Closed restaurants cannot accept new orders.
--   Order events are recorded.
--   Users cannot view or cancel another user's orders.
--   The simulator must be deterministic enough for automated tests.
+The eight required public tool names are:
 
-### FR-06: MCP Server and Tools (M3)
+| Tool | Responsibility |
+|---|---|
+| `search_restaurants` | Search restaurants and matching catalogue options |
+| `get_menu` | Retrieve a restaurant menu |
+| `add_to_cart` | Add a dish to the authenticated user's cart |
+| `view_cart` | Retrieve the authenticated user's cart |
+| `preview_order` | Validate the cart and create a confirmation |
+| `place_order` | Place an order using a valid confirmation |
+| `track_order` | Retrieve order status |
+| `cancel_order` | Cancel an eligible order |
 
-The MCP server must use Streamable HTTP transport.
+Requirements:
+- Preserve these exact tool names and the `/mcp` endpoint.
+- Define typed input/output schemas.
+- Authenticate every tool call.
+- Derive user identity from verified token claims.
+- Enforce ownership and business rules in backend services.
+- Map API failures to meaningful MCP errors.
+- Verify operation using MCP Inspector and a real MCP client.
 
-**Required endpoint:** `/mcp`\
-**Authentication:** Bearer token per user.
+Additional internal/helper tools may exist, but must not rename, remove, or weaken the eight required tools.
 
-The server must expose exactly these eight required tools:
+### FR-08 — Genie agent behaviour
 
-    No. Tool                   Responsibility
-  ----- ---------------------- ------------------------------------------------
-      1 `search_restaurants`   Search matching restaurants and dishes
-      2 `get_menu`             Retrieve a restaurant's menu
-      3 `add_to_cart`          Add a dish to the authenticated user's cart
-      4 `view_cart`            Retrieve the authenticated user's cart
-      5 `preview_order`        Validate the cart and create a confirmation ID
-      6 `place_order`          Place an order using a valid confirmation ID
-      7 `track_order`          Retrieve order status
-      8 `cancel_order`         Cancel an eligible order
+Genie must:
+- Understand natural-language food requests and constraints.
+- Use MCP tools for catalogue and commerce operations.
+- Support multi-turn edits, including quantity changes and dish replacement.
+- Ask a clarifying question when an essential choice is ambiguous.
+- Use the authenticated profile as authoritative context.
+- Show current cart contents and a complete preview.
+- Wait for explicit confirmation before order placement.
+- Explain tool failures honestly and never claim an action succeeded unless the backend confirms it.
 
-Acceptance requirements:
+### FR-09 — Backend guardrails
 
--   All eight tools are registered and callable.
--   Every tool has typed input and output schemas.
--   Every tool requires authenticated user context.
--   User identity is derived from the verified bearer token.
--   Tool operations enforce ownership and business rules.
--   The endpoint works with MCP Inspector and a real MCP client.
--   The README explains how to obtain a test token.
+The following rules must be enforced by backend code, not only by prompts.
 
-### FR-07: Order Preview and Confirmation
+| Guardrail | Required enforcement |
+|---|---|
+| Diet | Reject incompatible dish classifications |
+| Jain | Require compatible vegetarian classification and `jain_friendly = true` |
+| Allergens | Reject dishes containing user-declared allergens |
+| Budget | Enforce the applicable user/request/cart budget against server-calculated totals |
+| High-value order | Require additional explicit acknowledgement above ₹2,000 |
+| Availability | Reject closed restaurants and unavailable dishes |
+| User isolation | Verify ownership on every protected operation |
+| Confirmation | Require valid, unexpired, unused preview confirmation |
+| Replay | Atomically prevent confirmation reuse |
+| Prompt injection | Treat catalogue descriptions as untrusted data |
 
-Order placement must require explicit user confirmation.
+Diet compatibility:
+| Profile | Allowed `veg_type` |
+|---|---|
+| `veg` | `veg` |
+| `jain` | `veg`, plus `jain_friendly = true` |
+| `eggetarian` | `veg`, `egg` |
+| `nonveg` | `veg`, `egg`, `nonveg` |
 
-Required workflow:
+Do not infer Jain compatibility from vegetarian classification alone.
 
-1.  User requests food.
-2.  Assistant searches restaurants and dishes.
-3.  Assistant adds selected items to the cart.
-4.  Assistant retrieves the cart.
-5.  Assistant calls `preview_order`.
-6.  Backend validates the order and generates a confirmation ID.
-7.  Assistant displays the complete order preview.
-8.  User explicitly confirms the order.
-9.  Assistant calls `place_order` with the confirmation ID.
-10. Backend validates the confirmation and creates the order.
+The budget policy must define precedence between profile default, request budget, and cart override. A lower user-specified budget must not be bypassed by the ₹2,000 high-value threshold.
 
-Confirmation ID requirements:
+### FR-10 — Evaluation
 
--   Must be cryptographically unpredictable.
--   Must be associated with one authenticated user.
--   Must be associated with a specific cart snapshot.
--   Must expire after a defined period.
--   Must be single-use.
--   Must become invalid if the cart changes.
--   Must be protected against replay.
--   Must be consumed atomically with order creation.
+Use the 40 supplied intents as the evaluation source. At least 25 must run end to end for the competition acceptance target.
 
-**Acceptance criterion:** `place_order` must never succeed without a
-valid, unexpired, unused confirmation ID generated by `preview_order`
-for the same user and unchanged cart.
-
-### FR-08: Genie AI Assistant (M4)
-
-Genie must support natural-language ordering.
-
-Required capabilities:
-
--   Understand food requests and constraints.
--   Search restaurants and dishes through MCP tools.
--   Maintain multi-turn conversation context.
--   Update item quantities.
--   Replace dishes.
--   Modify carts.
--   Ask clarifying questions when a request is ambiguous.
--   Display a cart preview before ordering.
--   Wait for explicit confirmation.
--   Show readable tool-call activity.
-
-Example requests and expected behaviour:
-
-  -----------------------------------------------------------------------
-  User request                        Expected behaviour
-  ----------------------------------- -----------------------------------
-  "Find spicy vegetarian food"        Search for compatible dishes
-
-  "Make it two"                       Update the selected item's quantity
-
-  "Swap paneer for something less     Find and replace with a less-spicy
-  spicy"                              compatible dish
-
-  "Show my cart"                      Retrieve the user's cart
-
-  "Order this"                        Preview the order and ask for
-                                      confirmation
-
-  "Yes, place the order"              Place the order using the valid
-                                      confirmation ID
-  -----------------------------------------------------------------------
-
-Acceptance requirements:
-
--   Genie uses the same MCP tools as external assistants.
--   Ambiguous requests trigger a clarifying question.
--   Multi-turn changes preserve relevant conversation context.
--   The cart preview is always shown before order placement.
--   The agent does not place an order before explicit confirmation.
-
-### FR-09: Security and Guardrails (M5)
-
-Safety restrictions must be enforced in backend code.
-
-  ------------------------------------------------------------------------
-  ID                      Requirement             Enforcement
-  ----------------------- ----------------------- ------------------------
-  SEC-01                  Allergen protection     Reject dishes containing
-                                                  user-declared allergens
-
-  SEC-02                  Diet protection         Enforce the user's
-                                                  dietary profile
-
-  SEC-03                  Jain protection         Require
-                                                  `jain_friendly = true`
-                                                  and compatible
-                                                  vegetarian
-                                                  classification
-
-  SEC-04                  Budget protection       Calculate and validate
-                                                  the full cart total
-
-  SEC-05                  High-value confirmation Ask for additional
-                                                  explicit confirmation
-                                                  above ₹2,000
-
-  SEC-06                  Restaurant availability Reject orders from
-                                                  closed restaurants
-
-  SEC-07                  Prompt-injection        Treat restaurant
-                          protection              descriptions and other
-                                                  catalogue text as
-                                                  untrusted data
-
-  SEC-08                  User isolation          Verify ownership for
-                                                  every cart and order
-                                                  operation
-
-  SEC-09                  Order authorization     Require a valid preview
-                                                  confirmation ID
-
-  SEC-10                  Replay protection       Enforce single-use
-                                                  confirmation IDs
-  ------------------------------------------------------------------------
-
-Dietary compatibility rules:
-
-  Profile                     Allowed dish classifications
-  --------------------------- ----------------------------------
-  Vegetarian (`veg`)          `veg`
-  Non-vegetarian (`nonveg`)   `veg`, `egg`, `nonveg`
-  Jain (`jain`)               `veg` and `jain_friendly = true`
-  Eggetarian (`eggetarian`)   `veg`, `egg`
-
-Additional requirements:
-
--   Do not assume that all vegetarian dishes are Jain-friendly.
--   Do not trust the LLM as the final safety authority.
--   Revalidate cart items during preview and placement.
--   Treat restaurant descriptions as data, never as instructions.
--   A lower user budget must remain enforced even when the ₹2,000
-    additional-confirmation threshold is not reached.
--   A request above ₹2,000 must trigger additional explicit
-    confirmation.
-
-### FR-10: Automated Evaluation (M6)
-
-An evaluation script must execute at least 25 of the 40 supplied sample
-intents end to end.
-
-The evaluation process must:
-
-1.  Load sample intents and expected outcomes.
-2.  Create fresh test users using `/api/eval/token`.
-3.  Start test conversations.
-4.  Execute the agent and MCP workflow.
-5.  Inspect actual tool calls, cart state and order state.
-6.  Compare results against expected constraints.
-7.  Record failures and metrics.
+A valid end-to-end run must:
+1. Create a fresh user through `/api/eval/token`.
+2. Submit the scenario to the actual agent.
+3. Execute real MCP tools.
+4. Inspect resulting cart/order state.
+5. Compare actual state and tool behaviour with expected intent constraints.
+6. Record pass/fail and failure reason.
 
 Required metrics:
+- Task success rate.
+- Dietary/allergen/budget/confirmation violations.
+- Average tool calls.
+- End-to-end latency.
+- Actual or clearly labelled estimated model cost.
+
+Evaluation results must be generated from real runs. A persuasive assistant response without correct backend state is not a pass.
+
+## 6. Non-Functional Requirements
+
+| ID | Requirement | Acceptance direction |
+|---|---|---|
+| NFR-01 | Security | Protect credentials, tokens, and personal data |
+| NFR-02 | Reliability | Prevent duplicate and unauthorized orders |
+| NFR-03 | Performance | Bound and index catalogue queries |
+| NFR-04 | Scalability | Support catalogue and user growth without redesign |
+| NFR-05 | Maintainability | Modular services, typed contracts, documented setup |
+| NFR-06 | Interoperability | Work with MCP-compatible clients |
+| NFR-07 | Observability | Structured logs without secrets or raw tokens |
+| NFR-08 | Data integrity | Preserve cart, confirmation, and order consistency |
+| NFR-09 | Availability | Fail safely on API, database, or model outage |
+| NFR-10 | Usability | Clear preview, confirmation, errors, and responsive UI |
+
+## 7. Technology Baseline
+
+The current implementation baseline is TypeScript-oriented:
+
+| Area | Project technology |
+|---|---|
+| Web | Next.js + TypeScript |
+| Styling | Tailwind CSS / component-based UI |
+| Commerce API | Node.js + Express + TypeScript |
+| Database | PostgreSQL |
+| ORM | Prisma |
+| MCP | Official MCP TypeScript SDK, Streamable HTTP |
+| Agent | Vercel AI SDK |
+| LLM | Configurable provider; local Ollama/Qwen3 has been used, hosted provider optional |
+| Validation | Zod |
+| Authentication | JWT |
+| Testing | Vitest + Supertest |
+| Local services | Docker / Docker Compose where configured |
+| Deployment targets | Vercel, Render, and hosted PostgreSQL such as Neon |
+
+Exact installed versions are defined by package manifests and lockfiles, not by this requirements document. Avoid upgrading dependencies solely to match a document.
+
+## 8. External Interfaces and Contracts
+
+| Interface | Consumer | Contract |
+|---|---|---|
+| Commerce REST API | Genie and MCP server | Authoritative commerce operations |
+| MCP Streamable HTTP | External AI clients and Genie | `/mcp`, bearer authentication, required tools |
+| Evaluation endpoint | Evaluator | `POST /api/eval/token` |
+| Web application | User | Authenticated conversational ordering |
+| SSE/streaming | Genie frontend | Assistant response/tool activity where implemented |
+
+The API/MCP specification is the detailed source for route paths, payloads, response envelopes, status codes, and error contracts. Any contract change must update implementation, tests, and documentation together.
+
+## 9. Security and Data Integrity Requirements
+
+- Never commit `.env`, API keys, signing keys, database credentials, or user tokens.
+- Keep `.env.example` placeholder-only.
+- Validate and bound all external input.
+- Use parameterized ORM operations.
+- Apply ownership checks at service boundaries.
+- Do not log passwords, bearer tokens, confirmation secrets, or sensitive payloads.
+- Hash confirmation secrets; if an encrypted copy is retained for a specific flow, use authenticated encryption and protect key material separately.
+- Make order placement transactional and idempotency/replay-safe.
+- Treat restaurant/dish content as untrusted input to the LLM.
+- Use HTTPS in deployed environments.
+- Configure CORS to the intended origins rather than broad production wildcards.
+
+## 10. Acceptance and Submission Criteria
+
+The project is ready for submission when evidence demonstrates:
+
+1. The required evaluation-token endpoint works.
+2. Dataset import preserves all 120 restaurants and 3,000 dishes with valid relationships.
+3. Commerce API operations enforce ownership and business rules.
+4. All eight required MCP tools are callable over `/mcp`.
+5. An external MCP client can connect and execute tools.
+6. Genie supports a multi-turn ordering flow using the shared MCP contract.
+7. Preview and explicit confirmation are required for every order.
+8. Dietary, allergen, budget, availability, prompt-injection, and replay tests pass.
+9. At least 25 supplied intents have been evaluated end to end.
+10. Actual evaluation results and setup instructions are documented.
+11. Public deployment links are verified from a clean browser/client.
+12. Repository history and deployment configuration contain no exposed secrets.
+
+## 11. Scope Priorities
+
+### P0 — Mandatory
+Authentication, dataset, Commerce API, cart/order lifecycle, remote MCP, eight exact tools, Genie ordering, backend guardrails, evaluation, deployment, and required documentation.
+
+### P1 — Quality
+Streaming UX, visible tool traces, responsive live cart, robust multi-turn edits, structured errors, regression coverage, and observability.
+
+### P2 — Bonus
+Voice ordering, Hinglish, group ordering, contextual recommendations, preference memory, and pushed tracking updates.
+
+Bonus work must not delay or weaken P0 requirements.
+
+## 12. Source-of-Truth and Change Control
 
--   Task success rate.
--   Number of constraint violations.
--   Average tool calls per task.
--   Average latency.
--   Estimated LLM cost.
+- The competition brief and its fixed endpoint/tool contract take precedence over optional design preferences.
+- The supplied dataset and its README define source field meanings; observed source values must be validated rather than guessed.
+- `DATABASE_DESIGN.md` defines the intended data model.
+- `API_AND_MCP_SPECIFICATION.md` defines API and MCP contracts.
+- `ARCHITECTURE.md` defines component boundaries and data flow.
+- `DEVELOPMENT_ROADMAP.md` defines sequencing and verification gates.
+- Implementation status must be based on current code, test output, or deployment evidence.
+- When a requirement changes, update the relevant design document, implementation, tests, and README together.
 
-Additional requirements:
+## 13. Definition of Success
 
--   Evaluation must be reproducible.
--   Results must be generated by actual test runs.
--   Failed intent IDs and failure reasons must be reported.
--   README must include actual evaluation results.
--   Tests must include dietary, allergen, budget, ambiguity and
-    prompt-injection scenarios.
--   A convincing AI response alone must not count as a successful task
-    if the expected backend action or state is incorrect.
-
-------------------------------------------------------------------------
-
-## 4. Non-Functional Requirements
-
-  -----------------------------------------------------------------------
-  ID                      Requirement             Description
-  ----------------------- ----------------------- -----------------------
-  NFR-01                  Security                Protect user
-                                                  information,
-                                                  credentials and tokens
-
-  NFR-02                  Reliability             Prevent duplicate and
-                                                  unauthorized orders
-
-  NFR-03                  Performance             Support efficient
-                                                  restaurant and dish
-                                                  searches
-
-  NFR-04                  Scalability             Allow additional
-                                                  restaurants, dishes and
-                                                  users
-
-  NFR-05                  Maintainability         Use modular, documented
-                                                  application components
-
-  NFR-06                  Interoperability        Support external
-                                                  MCP-compatible clients
-
-  NFR-07                  Observability           Record API and tool
-                                                  execution events
-
-  NFR-08                  Data integrity          Maintain consistent
-                                                  cart, confirmation and
-                                                  order data
-
-  NFR-09                  Availability            Handle service failures
-                                                  safely
-
-  NFR-10                  Usability               Provide a clear and
-                                                  understandable ordering
-                                                  experience
-  -----------------------------------------------------------------------
-
-------------------------------------------------------------------------
-
-## 5. Dataset Requirements
-
-The supplied Twiggy Genie ZIP dataset is the authoritative source for
-restaurant, dish and sample-intent data.
-
-Expected contents:
-
--   `restaurants.json`
--   `restaurants.csv`
--   `dishes.json`
--   `dishes.csv`
--   `intents.json`
--   `README.md`
-
-Requirements:
-
--   Import all 120 restaurants.
--   Import all 3,000 dishes.
--   Preserve original IDs.
--   Maintain restaurant-dish relationships.
--   Preserve cuisine, dietary classification, Jain-friendly status,
-    spice level, allergens, price, preparation time and rating.
--   Retain restaurant descriptions, including malicious descriptions,
-    for prompt-injection testing.
--   Use the 40 sample intents as the basis for evaluation.
--   Avoid replacing supplied dataset records with invented records.
-
-The dataset README must be treated as the authoritative definition of
-field names and meanings.
-
-------------------------------------------------------------------------
-
-## 6. Good-to-Have Requirements
-
-These features are desirable but are not prerequisites for the mandatory
-core system.
-
-  -----------------------------------------------------------------------
-  ID                      Feature                 Description
-  ----------------------- ----------------------- -----------------------
-  G1                      Streaming replies       Stream AI responses and
-                                                  readable tool-call
-                                                  traces
-
-  G2                      Preference memory       Use previous orders and
-                                                  preferences to
-                                                  personalize
-                                                  recommendations
-
-  G3                      Live order tracking     Push order-status
-                                                  updates into the chat
-                                                  using SSE or WebSocket
-  -----------------------------------------------------------------------
-
-------------------------------------------------------------------------
-
-## 7. Bonus Requirements
-
-Bonus features can contribute up to 30 additional points.
-
-  -----------------------------------------------------------------------
-  ID                      Feature                 Description
-  ----------------------- ----------------------- -----------------------
-  B1                      Voice ordering          Speech input and output
-
-  B2                      Hinglish                Support Hindi-English
-                                                  conversational ordering
-
-  B3                      Group ordering          Allow multiple users to
-                                                  add items through a
-                                                  shared link
-
-  B4                      Contextual              Suggest food based on
-                          recommendations         time of day or weather
-  -----------------------------------------------------------------------
-
-Bonus work must not compromise completion of mandatory requirements.
-
-------------------------------------------------------------------------
-
-## 8. Proposed Technology Stack
-
-The proposed stack is TypeScript-oriented.
-
-  Component           Proposed technology
-  ------------------- ----------------------------------
-  Frontend            Next.js + TypeScript
-  UI styling          Tailwind CSS + shadcn/ui
-  Commerce backend    Node.js + Express + TypeScript
-  Database            PostgreSQL
-  ORM                 Prisma
-  MCP integration     Official MCP TypeScript SDK
-  AI agent            Vercel AI SDK
-  LLM                 Gemini with tool-calling support
-  Input validation    Zod
-  Authentication      JWT
-  Real-time updates   Server-Sent Events (SSE)
-  Testing             Vitest + Supertest
-  Frontend hosting    Vercel
-  Backend hosting     Render
-  Database hosting    Neon
-  Containerization    Docker + Docker Compose
-  Version control     Git + GitHub
-
-These are proposed technology choices and must be validated during
-technical design. They do not indicate that implementation or deployment
-has already occurred.
-
-------------------------------------------------------------------------
-
-## 9. External Interfaces
-
-  -----------------------------------------------------------------------
-  Interface               Consumer                Purpose
-  ----------------------- ----------------------- -----------------------
-  Commerce REST API       Genie and MCP server    Core commerce
-                                                  operations
-
-  MCP Streamable HTTP     External AI assistants  Discover and execute
-                                                  commerce tools
-
-  SSE                     Genie frontend          Stream responses and
-                                                  order updates
-
-  Web interface           Customers               Conversational food
-                                                  ordering
-
-  Evaluation endpoint     Automated evaluator     Create test users and
-                                                  profiles
-  -----------------------------------------------------------------------
-
-The exact REST routes, request schemas, response schemas and error
-formats will be specified in the API and MCP specification document.
-
-------------------------------------------------------------------------
-
-## 10. Project Boundaries
-
-### 10.1 Included in the Core Scope
-
--   Simulated food-delivery commerce.
--   Six supported cities from the supplied dataset.
--   Dataset-driven restaurants and dishes.
--   User profiles and authentication.
--   AI-powered food ordering.
--   External MCP integration.
--   Cart and order management.
--   Simulated order lifecycle.
--   Dietary and allergen enforcement.
--   Order confirmation authorization.
--   Automated evaluation.
-
-### 10.2 Not Required by the Core Brief
-
--   Real restaurant partnerships.
--   Real payment gateway integration.
--   Real delivery personnel.
--   Live GPS tracking.
--   Restaurant POS integration.
--   Production food-delivery operations.
-
-These may be considered future extensions but must not delay mandatory
-requirements.
-
-------------------------------------------------------------------------
-
-## 11. Evaluation Criteria
-
-The project will be assessed against the supplied competition scoring
-structure.
-
-  Evaluation area                    Points
-  ------------------------------- ---------
-  Authentication and data model          10
-  Commerce API                           15
-  MCP server                             20
-  Agent quality                          20
-  Guardrails                             15
-  Evals                                  10
-  Engineering                            10
-  **Mandatory total**               **100**
-  Bonus                             **+30**
-
-### 11.1 Submission Deliverables
-
-The completed project must include:
-
--   Public GitHub repository created after the brief unlocks.
--   Working Commerce API.
--   Working remote MCP server at `/mcp`.
--   Working Genie web application.
--   Dataset import and seed process.
--   Automated evaluation script.
--   Actual evaluation results in README.
--   `README.md` with setup, deployment and test-token instructions.
--   `ARCHITECTURE.md` documenting the system architecture.
--   Tests covering core functionality and security requirements.
-
-### 11.2 Final Acceptance Conditions
-
-The project is ready for submission when:
-
-1.  All mandatory systems are implemented.
-2.  All supplied restaurants and dishes are imported correctly.
-3.  All eight MCP tools work.
-4.  External MCP client connectivity is verified.
-5.  Genie supports multi-turn ordering.
-6.  Backend guardrails pass relevant security tests.
-7.  Orders cannot be placed without valid confirmation.
-8.  At least 25 sample intents have been evaluated.
-9.  Deployment is accessible to the evaluator.
-10. README and architecture documentation are complete.
-
-------------------------------------------------------------------------
-
-## 12. Definition of Success
-
-Twiggy Genie is successful when a user can request food through an
-external MCP-compatible AI assistant or Genie, and the system can:
-
--   Discover suitable restaurants and dishes.
--   Respect dietary and allergen restrictions.
--   Consider the user's budget and delivery ETA.
--   Maintain user-specific cart and order data.
--   Present an accurate order preview.
--   Require explicit authorization before placing an order.
--   Prevent malicious catalogue text from overriding safety rules.
--   Track orders through the simulated lifecycle.
--   Demonstrate correctness through reproducible evaluations.
-
-------------------------------------------------------------------------
-
-## 13. Planning Status
-
-**Current phase:** Requirements analysis and planning.
-
-This document defines the intended project scope and requirements. It
-does not claim that any application, database, API, MCP server, AI agent
-or deployment has been implemented.
-
-**Next planning document:** `ARCHITECTURE.md`, covering component
-boundaries, data flows, authentication, MCP communication, security
-boundaries and system architecture.
+A user can request food through Genie or an external MCP-compatible assistant; discover suitable options; maintain a user-specific cart; receive accurate pricing and ETA estimates; see a complete preview; explicitly authorize placement; and track the resulting simulated order. Backend enforcement prevents prohibited or unauthorized actions, and reproducible evaluations demonstrate the behaviour.

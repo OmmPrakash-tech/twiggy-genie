@@ -1,16 +1,18 @@
 # Twiggy Genie --- Database Design
 
 **Document:** `DATABASE_DESIGN.md`\
-**Version:** 1.0\
-**Status:** Proposed database design / Planning\
+**Version:** 2.0\
+**Status:** Updated against the supplied Prisma schema; implementation
+review\
 **Database:** PostgreSQL\
 **ORM:** Prisma\
 **Project:** Twiggy Genie --- Order Food from Any AI Assistant, Over MCP
 
-> This is a proposed logical and physical database design. It is not an
-> implemented schema or migration. Exact source-field names and enum
-> values must be checked against the supplied dataset `README.md` before
-> implementation.
+> This document was originally a proposed design. Sections 16--20 now
+> record the supplied Prisma schema as the implementation baseline and
+> identify the remaining database-level gaps. The Prisma schema supplied
+> in the conversation is treated as the current model; migration history
+> and dataset import behaviour still require verification.
 
 ------------------------------------------------------------------------
 
@@ -341,33 +343,34 @@ user.
 Stores delivery destinations. Separating addresses from profiles permits
 more than one saved address.
 
-  --------------------------------------------------------------------------
-  Column            PostgreSQL type      Rules             Description
-  ----------------- -------------------- ----------------- -----------------
-  `id`              `UUID`               Primary key       Address
-                                                           identifier
+  -----------------------------------------------------------------------
+  Column           PostgreSQL type      Rules            Description
+  ---------------- -------------------- ---------------- ----------------
+  `id`             `UUID`               Primary key      Address
+                                                         identifier
 
-  `user_id`         `UUID`               FK → `users.id`,  Owner
-                                         not null          
+  `user_id`        `UUID`               FK → `users.id`, Owner
+                                        not null         
 
-  `label`           `VARCHAR(50)`        Nullable          Home, work, etc.
+  `label`          `VARCHAR(50)`        Nullable         Home, work, etc.
 
-  `address_line`    `TEXT`               Not null          Delivery address
+  `address_line`   `TEXT`               Not null         Delivery address
 
-  `city`            `VARCHAR(100)`       Not null          Address city
+  `city`           `VARCHAR(100)`       Not null         Address city
 
-  `latitude`        `DOUBLE PRECISION`   Nullable          Delivery latitude
+  `latitude`       `DOUBLE PRECISION`   Nullable         Delivery
+                                                         latitude
 
-  `longitude`       `DOUBLE PRECISION`   Nullable          Delivery
-                                                           longitude
+  `longitude`      `DOUBLE PRECISION`   Nullable         Delivery
+                                                         longitude
 
-  `is_default`      `BOOLEAN`            Not null, default Default
-                                         false             destination
+  `is_default`     `BOOLEAN`            Not null,        Default
+                                        default false    destination
 
-  `created_at`      `TIMESTAMPTZ`        Not null          Creation time
+  `created_at`     `TIMESTAMPTZ`        Not null         Creation time
 
-  `updated_at`      `TIMESTAMPTZ`        Not null          Last update time
-  --------------------------------------------------------------------------
+  `updated_at`     `TIMESTAMPTZ`        Not null         Last update time
+  -----------------------------------------------------------------------
 
 Constraints:
 
@@ -409,48 +412,48 @@ to the chosen validation policy.
 
 Stores the 120 restaurant records from the supplied dataset.
 
-  --------------------------------------------------------------------------
-  Column            PostgreSQL type      Rules             Description
-  ----------------- -------------------- ----------------- -----------------
-  `id`              `VARCHAR(50)`        Primary key       Original dataset
-                                                           restaurant ID
+  ------------------------------------------------------------------------
+  Column           PostgreSQL type      Rules            Description
+  ---------------- -------------------- ---------------- -----------------
+  `id`             `VARCHAR(50)`        Primary key      Original dataset
+                                                         restaurant ID
 
-  `name`            `VARCHAR(255)`       Not null          Restaurant name
+  `name`           `VARCHAR(255)`       Not null         Restaurant name
 
-  `city`            `VARCHAR(100)`       Not null          City
+  `city`           `VARCHAR(100)`       Not null         City
 
-  `cuisine`         `VARCHAR(100)`       Not null          Cuisine
-                                                           classification
+  `cuisine`        `VARCHAR(100)`       Not null         Cuisine
+                                                         classification
 
-  `description`     `TEXT`               Nullable          Original
-                                                           restaurant
-                                                           description
+  `description`    `TEXT`               Nullable         Original
+                                                         restaurant
+                                                         description
 
-  `latitude`        `DOUBLE PRECISION`   Nullable          Dataset latitude
+  `latitude`       `DOUBLE PRECISION`   Nullable         Dataset latitude
 
-  `longitude`       `DOUBLE PRECISION`   Nullable          Dataset longitude
+  `longitude`      `DOUBLE PRECISION`   Nullable         Dataset longitude
 
-  `rating`          `NUMERIC(3,2)`       Nullable, range   Restaurant rating
-                                         0--5              
+  `rating`         `NUMERIC(3,2)`       Nullable, range  Restaurant rating
+                                        0--5             
 
-  `open_hours`      `VARCHAR(100)`       Nullable          Source
-                                                           operating-hours
-                                                           string
+  `open_hours`     `VARCHAR(100)`       Nullable         Source
+                                                         operating-hours
+                                                         string
 
-  `is_open`         `BOOLEAN`            Not null          Availability
-                                                           value supplied by
-                                                           dataset or
-                                                           controlled
-                                                           simulator
+  `is_open`        `BOOLEAN`            Not null         Availability
+                                                         value supplied by
+                                                         dataset or
+                                                         controlled
+                                                         simulator
 
-  `price_band`      `SMALLINT`           Nullable          Source price
-                                                           category
+  `price_band`     `SMALLINT`           Nullable         Source price
+                                                         category
 
-  `created_at`      `TIMESTAMPTZ`        Not null          Record creation
-                                                           time
+  `created_at`     `TIMESTAMPTZ`        Not null         Record creation
+                                                         time
 
-  `updated_at`      `TIMESTAMPTZ`        Not null          Last update time
-  --------------------------------------------------------------------------
+  `updated_at`     `TIMESTAMPTZ`        Not null         Last update time
+  ------------------------------------------------------------------------
 
 Constraints:
 
@@ -465,9 +468,9 @@ Constraints:
 
 Stores the 3,000 dish records supplied by the dataset.
 
-  -------------------------------------------------------------------------
+  --------------------------------------------------------------------------
   Column            PostgreSQL type   Rules               Description
-  ----------------- ----------------- ------------------- -----------------
+  ----------------- ----------------- ------------------- ------------------
   `id`              `VARCHAR(50)`     Primary key         Original dataset
                                                           dish ID
 
@@ -480,8 +483,7 @@ Stores the 3,000 dish records supplied by the dataset.
   `veg_type`        `VARCHAR(30)`     Not null            Dataset dietary
                                                           classification
 
-  `jain_friendly`   `BOOLEAN`         Not null            Jain
-                                                          compatibility
+  `jain_friendly`   `BOOLEAN`         Not null            Jain compatibility
                                                           flag
 
   `spice_level`     `SMALLINT`        Nullable, validated Spice level
@@ -504,7 +506,7 @@ Stores the 3,000 dish records supplied by the dataset.
                                                           time
 
   `updated_at`      `TIMESTAMPTZ`     Not null            Last update time
-  -------------------------------------------------------------------------
+  --------------------------------------------------------------------------
 
 The dataset's exact dietary values and spice-level range must be
 verified from its README before creating database enums or check
@@ -685,10 +687,11 @@ The raw confirmation ID must not be logged.
 
 Stores successfully placed orders.
 
-  ----------------------------------------------------------------------------------------
+  --------------------------------------------------------------------------------------
   Column                        PostgreSQL type      Rules               Description
-  ----------------------------- -------------------- ------------------- -----------------
-  `id`                          `UUID`               Primary key         Order identifier
+  ----------------------------- -------------------- ------------------- ---------------
+  `id`                          `UUID`               Primary key         Order
+                                                                         identifier
 
   `user_id`                     `UUID`               FK → `users.id`,    Order owner
                                                      not null            
@@ -723,7 +726,7 @@ Stores successfully placed orders.
   `created_at`                  `TIMESTAMPTZ`        Not null            Placement time
 
   `updated_at`                  `TIMESTAMPTZ`        Not null            Last update
-  ----------------------------------------------------------------------------------------
+  --------------------------------------------------------------------------------------
 
 Required statuses:
 
@@ -744,31 +747,34 @@ edits do not alter historical orders.
 
 Stores immutable item details at the time an order is placed.
 
-  ----------------------------------------------------------------------------
-  Column                 PostgreSQL type   Rules             Description
-  ---------------------- ----------------- ----------------- -----------------
-  `id`                   `UUID`            Primary key       Order item ID
+  --------------------------------------------------------------------------
+  Column                 PostgreSQL type   Rules            Description
+  ---------------------- ----------------- ---------------- ----------------
+  `id`                   `UUID`            Primary key      Order item ID
 
-  `order_id`             `UUID`            FK → `orders.id`, Parent order
-                                           not null          
+  `order_id`             `UUID`            FK →             Parent order
+                                           `orders.id`, not 
+                                           null             
 
-  `dish_id`              `VARCHAR(50)`     FK → `dishes.id`, Original dish
-                                           nullable if       reference
-                                           catalogue record  
-                                           is later removed  
+  `dish_id`              `VARCHAR(50)`     FK →             Original dish
+                                           `dishes.id`,     reference
+                                           nullable if      
+                                           catalogue record 
+                                           is later removed 
 
-  `dish_name_snapshot`   `VARCHAR(255)`    Not null          Name at purchase
-                                                             time
+  `dish_name_snapshot`   `VARCHAR(255)`    Not null         Name at purchase
+                                                            time
 
-  `unit_price`           `NUMERIC(10,2)`   Not null,         Price at purchase
-                                           non-negative      time
+  `unit_price`           `NUMERIC(10,2)`   Not null,        Price at
+                                           non-negative     purchase time
 
-  `quantity`             `INTEGER`         Not null, greater Ordered quantity
-                                           than zero         
+  `quantity`             `INTEGER`         Not null,        Ordered quantity
+                                           greater than     
+                                           zero             
 
-  `line_total`           `NUMERIC(10,2)`   Not null,         Unit price ×
-                                           non-negative      quantity
-  ----------------------------------------------------------------------------
+  `line_total`           `NUMERIC(10,2)`   Not null,        Unit price ×
+                                           non-negative     quantity
+  --------------------------------------------------------------------------
 
 Order-item rows should not change when a restaurant later changes a dish
 name or price.
@@ -876,23 +882,26 @@ never silently raise it.
 Indexes should support the query patterns required by restaurant
 discovery, menu lookup, user carts and order tracking.
 
-  ------------------------------------------------------------------------------
+  ----------------------------------------------------------------------------
   Table                   Proposed index                 Purpose
-  ----------------------- ------------------------------ -----------------------
+  ----------------------- ------------------------------ ---------------------
   `users`                 Unique index on `email`        Login lookup
 
   `user_profiles`         Index on `city`                City-based profile
                                                          operations if needed
 
-  `user_addresses`        Index on `user_id`             Retrieve user addresses
+  `user_addresses`        Index on `user_id`             Retrieve user
+                                                         addresses
 
   `user_allergens`        Index on `allergen`            Allergen matching
 
   `restaurants`           `(city, cuisine)`              Restaurant search
 
-  `restaurants`           `(city, rating DESC)`          City and rating search
+  `restaurants`           `(city, rating DESC)`          City and rating
+                                                         search
 
-  `restaurants`           `(city, is_open)`              Availability filtering
+  `restaurants`           `(city, is_open)`              Availability
+                                                         filtering
 
   `dishes`                `(restaurant_id)`              Retrieve restaurant
                                                          menu
@@ -908,8 +917,8 @@ discovery, menu lookup, user carts and order tracking.
 
   `carts`                 `(user_id, status)`            Find active user cart
 
-  `cart_items`            Unique `(cart_id, dish_id)`    Prevent duplicate dish
-                                                         rows
+  `cart_items`            Unique `(cart_id, dish_id)`    Prevent duplicate
+                                                         dish rows
 
   `orders`                `(user_id, created_at DESC)`   User order history
 
@@ -924,7 +933,7 @@ discovery, menu lookup, user carts and order tracking.
 
   `order_confirmations`   `(user_id, expires_at)`        User confirmation
                                                          checks
-  ------------------------------------------------------------------------------
+  ----------------------------------------------------------------------------
 
 Avoid adding every possible index before measuring query performance.
 Indexes improve reads but add storage and write overhead.
@@ -1145,37 +1154,38 @@ instructions.
 
 Proposed policy:
 
-  -----------------------------------------------------------------------
-  Record                              Suggested behaviour
-  ----------------------------------- -----------------------------------
-  User                                Soft-delete or deactivate according
-                                      to account policy
+  ---------------------------------------------------------------------
+  Record                             Suggested behaviour
+  ---------------------------------- ----------------------------------
+  User                               Soft-delete or deactivate
+                                     according to account policy
 
-  User profile                        Delete or anonymize when account is
-                                      removed, subject to order retention
+  User profile                       Delete or anonymize when account
+                                     is removed, subject to order
+                                     retention
 
-  User addresses                      Remove when no longer required
+  User addresses                     Remove when no longer required
 
-  Restaurants                         Prefer deactivation over deletion
-                                      if referenced by orders
+  Restaurants                        Prefer deactivation over deletion
+                                     if referenced by orders
 
-  Dishes                              Prefer deactivation over deletion
-                                      if referenced by orders
+  Dishes                             Prefer deactivation over deletion
+                                     if referenced by orders
 
-  Active carts                        May be abandoned or cleaned after a
-                                      defined period
+  Active carts                       May be abandoned or cleaned after
+                                     a defined period
 
-  Cart items                          Delete with cart or checkout
-                                      according to lifecycle policy
+  Cart items                         Delete with cart or checkout
+                                     according to lifecycle policy
 
-  Confirmations                       Retain briefly for replay/audit
-                                      checks, then clean up
+  Confirmations                      Retain briefly for replay/audit
+                                     checks, then clean up
 
-  Orders                              Retain according to documented
-                                      audit and privacy policy
+  Orders                             Retain according to documented
+                                     audit and privacy policy
 
-  Order items/events                  Retain with the order history
-  -----------------------------------------------------------------------
+  Order items/events                 Retain with the order history
+  ---------------------------------------------------------------------
 
 Use restrictive foreign-key deletion rules for historical orders.
 Catalogue records referenced by order history should not be hard-deleted
@@ -1256,3 +1266,709 @@ database have been created.
 **Next planning document:** `API_AND_MCP_SPECIFICATION.md` --- exact
 REST endpoints, request/response schemas, MCP tool input/output
 contracts, authentication behaviour and error responses.
+
+------------------------------------------------------------------------
+
+## 16. Implemented Prisma Schema --- Current Baseline
+
+**Source of truth for this section:** the Prisma schema supplied for
+this review.
+
+The schema is no longer purely proposed. It defines the following 13
+models and 5 enums:
+
+### 16.1 Implemented models
+
+  -----------------------------------------------------------------------
+  Model                   Table                   Purpose
+  ----------------------- ----------------------- -----------------------
+  `User`                  `users`                 Account identity and
+                                                  authentication
+
+  `UserProfile`           `user_profiles`         City, diet, default
+                                                  budget
+
+  `UserAddress`           `user_addresses`        Saved delivery
+                                                  addresses
+
+  `UserAllergen`          `user_allergens`        User-declared allergens
+
+  `Restaurant`            `restaurants`           Restaurant catalogue
+
+  `Dish`                  `dishes`                Dish catalogue
+
+  `DishAllergen`          `dish_allergens`        Dish/allergen join
+                                                  table
+
+  `Cart`                  `carts`                 User-owned active and
+                                                  historical carts
+
+  `CartItem`              `cart_items`            Cart contents and
+                                                  captured unit price
+
+  `OrderConfirmation`     `order_confirmations`   Expiring, single-use
+                                                  checkout authorization
+
+  `Order`                 `orders`                Placed order and
+                                                  delivery snapshot
+
+  `OrderItem`             `order_items`           Purchase-time item
+                                                  snapshot
+
+  `OrderEvent`            `order_events`          Order status history
+  -----------------------------------------------------------------------
+
+### 16.2 Implemented enums
+
+  -----------------------------------------------------------------------
+  Enum                                Values
+  ----------------------------------- -----------------------------------
+  `UserDiet`                          `veg`, `jain`, `eggetarian`,
+                                      `nonveg`
+
+  `CartStatus`                        `ACTIVE`, `CHECKED_OUT`,
+                                      `ABANDONED`
+
+  `OrderStatus`                       `PLACED`, `ACCEPTED`, `PREPARING`,
+                                      `OUT_FOR_DELIVERY`, `DELIVERED`,
+                                      `CANCELLED`
+
+  `DishCategory`                      `starter`, `main_course`,
+                                      `dessert`, `snack`, `beverage`,
+                                      `other`
+  -----------------------------------------------------------------------
+
+`Dish.vegType` remains a `String`, not a Prisma enum. This preserves
+flexibility for the source dataset but means the application must
+validate and normalize its accepted values consistently.
+
+### 16.3 Schema field differences from the original proposal
+
+The supplied schema adds or formalizes these fields:
+
+-   `User.name` for the account display name.
+-   `Dish.category` with `DishCategory` and default `other`.
+-   `OrderConfirmation.addressId` to bind a preview to a selected
+    address.
+-   `OrderConfirmation.encryptedToken` alongside `tokenHash`.
+-   `OrderConfirmation.invalidatedAt` to record invalidation.
+-   `Cart.version` to detect cart changes after preview.
+-   `Cart.budgetLimit` for a request-specific budget.
+-   `OrderStatus.CANCELLED` for cancellation state.
+-   `Order.restaurantId` to bind an order to its restaurant.
+-   `OrderItem.dishNameSnapshot` and nullable `dishId` for historical
+    integrity.
+
+These fields are part of the current model and must not be removed
+merely because they were absent from the first planning draft.
+
+------------------------------------------------------------------------
+
+## 17. Implemented Relationships and Constraints
+
+### 17.1 Relationships confirmed in Prisma
+
+-   `User` has an optional one-to-one `UserProfile`.
+-   `User` has many `UserAddress`, `UserAllergen`, `Cart`, `Order`, and
+    `OrderConfirmation` records.
+-   `Restaurant` has many `Dish` and `Order` records.
+-   `Dish` belongs to one `Restaurant`.
+-   `Dish` has many `DishAllergen`, `CartItem`, and `OrderItem` records.
+-   `Cart` has many `CartItem` and `OrderConfirmation` records.
+-   `Order` has many `OrderItem` and `OrderEvent` records.
+-   `OrderItem.dishId` is nullable and uses `onDelete: SetNull`,
+    preserving the order item if a dish is deleted.
+
+### 17.2 Constraints already represented in the Prisma schema
+
+  --------------------------------------------------------------------------------
+  Requirement                         Current schema implementation
+  ----------------------------------- --------------------------------------------
+  Unique user email                   `User.email @unique` (nullable)
+
+  One profile per user                `UserProfile.userId @id`
+
+  One user/allergen pair              Composite primary key `(userId, allergen)`
+
+  Unique restaurant source ID         `Restaurant.id @id`
+
+  Unique dish source ID               `Dish.id @id`
+
+  Dish belongs to restaurant          Foreign key `Dish.restaurantId`
+
+  Unique dish/allergen pair           Composite primary key `(dishId, allergen)`
+
+  Unique dish per cart                `CartItem @@unique([cartId, dishId])`
+
+  Unique confirmation token hash      `OrderConfirmation.tokenHash @unique`
+
+  User/order lookup                   `Order @@index([userId, createdAt])`
+
+  Order lifecycle lookup              `Order @@index([status, createdAt])`
+
+  Order event lookup                  `OrderEvent @@index([orderId, createdAt])`
+  --------------------------------------------------------------------------------
+
+### 17.3 Constraints not currently declared in the Prisma schema
+
+The following rules are described in the original design or required for
+robust integrity, but are not expressed as Prisma schema constraints in
+the supplied model:
+
+1.  At most one `ACTIVE` cart per user.
+2.  At most one default address per user.
+3.  Latitude and longitude range checks.
+4.  Non-negative prices, budgets, totals, and unit prices.
+5.  Ratings constrained to 0--5.
+6.  Positive cart/order quantities.
+7.  Non-negative preparation minutes.
+8.  Allowed spice-level range.
+9.  Valid `priceBand` range.
+10. `Order.total` consistency with subtotal and any future
+    fees/discounts.
+11. `OrderConfirmation` address ownership and cart/user ownership at
+    database constraint level.
+
+**Recommendation:** implement the first two as PostgreSQL partial unique
+indexes in SQL migrations. Implement numeric and range checks as SQL
+`CHECK` constraints. Keep API validation as the user-friendly validation
+layer; do not rely on it as the only integrity protection.
+
+Example migration SQL (adapt table/column names to the generated
+migration and test before applying):
+
+``` sql
+CREATE UNIQUE INDEX carts_one_active_per_user
+ON carts (user_id)
+WHERE status = 'ACTIVE';
+
+CREATE UNIQUE INDEX user_addresses_one_default_per_user
+ON user_addresses (user_id)
+WHERE is_default = TRUE;
+
+ALTER TABLE user_addresses
+  ADD CONSTRAINT user_addresses_latitude_range
+  CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90),
+  ADD CONSTRAINT user_addresses_longitude_range
+  CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180);
+
+ALTER TABLE restaurants
+  ADD CONSTRAINT restaurants_rating_range
+  CHECK (rating IS NULL OR rating BETWEEN 0 AND 5),
+  ADD CONSTRAINT restaurants_price_band_range
+  CHECK (price_band IS NULL OR price_band BETWEEN 1 AND 4);
+
+ALTER TABLE dishes
+  ADD CONSTRAINT dishes_price_nonnegative CHECK (price >= 0),
+  ADD CONSTRAINT dishes_rating_range
+  CHECK (rating IS NULL OR rating BETWEEN 0 AND 5),
+  ADD CONSTRAINT dishes_prep_minutes_nonnegative CHECK (prep_minutes >= 0),
+  ADD CONSTRAINT dishes_spice_level_range
+  CHECK (spice_level IS NULL OR spice_level BETWEEN 1 AND 5);
+
+ALTER TABLE user_profiles
+  ADD CONSTRAINT user_profiles_budget_nonnegative
+  CHECK (default_budget >= 0);
+
+ALTER TABLE carts
+  ADD CONSTRAINT carts_budget_limit_nonnegative
+  CHECK (budget_limit IS NULL OR budget_limit >= 0),
+  ADD CONSTRAINT carts_version_positive CHECK (version >= 1);
+
+ALTER TABLE cart_items
+  ADD CONSTRAINT cart_items_quantity_positive CHECK (quantity BETWEEN 1 AND 99),
+  ADD CONSTRAINT cart_items_unit_price_nonnegative CHECK (unit_price >= 0);
+
+ALTER TABLE orders
+  ADD CONSTRAINT orders_subtotal_nonnegative CHECK (subtotal >= 0),
+  ADD CONSTRAINT orders_total_nonnegative CHECK (total >= 0),
+  ADD CONSTRAINT orders_delivery_latitude_range
+  CHECK (delivery_latitude IS NULL OR delivery_latitude BETWEEN -90 AND 90),
+  ADD CONSTRAINT orders_delivery_longitude_range
+  CHECK (delivery_longitude IS NULL OR delivery_longitude BETWEEN -180 AND 180);
+
+ALTER TABLE order_items
+  ADD CONSTRAINT order_items_quantity_positive CHECK (quantity > 0),
+  ADD CONSTRAINT order_items_unit_price_nonnegative CHECK (unit_price >= 0),
+  ADD CONSTRAINT order_items_line_total_nonnegative CHECK (line_total >= 0);
+```
+
+Before adding a partial unique index, check existing rows for duplicate
+active carts or default addresses and reconcile them. The spice range
+and price-band range above assume the values currently used by the API;
+verify them against the dataset and application rules before applying.
+
+------------------------------------------------------------------------
+
+## 18. Important Design Decisions and Corrections
+
+### 18.1 Confirmation token storage
+
+The supplied schema stores both:
+
+-   `tokenHash`: SHA-256 hash used to validate the submitted token.
+-   `encryptedToken`: encrypted copy that can be decrypted by the API.
+
+This differs from the original proposal, which recommended storing only
+a hash.
+
+**Security trade-off:** a hash-only design is safer because the original
+token cannot be recovered from the database. The current encrypted-token
+design supports a client flow where the browser can confirm using only
+`confirmationId` and the API retrieves the encrypted token internally.
+If the product requires this behaviour, keep authenticated encryption
+(AEAD), a strong key from the secret manager, key rotation planning, and
+strict log redaction. If clients always return the raw token received
+from preview, remove `encryptedToken` in a dedicated migration and
+simplify the API contract.
+
+Do not remove `encryptedToken` without first checking the current
+checkout and MCP flows.
+
+### 18.2 Confirmation address relation
+
+`OrderConfirmation.addressId` is a nullable scalar UUID but does not
+currently define a Prisma relation to `UserAddress`.
+
+This is workable when the API validates address ownership during preview
+and stores an immutable address snapshot at order placement. However,
+the database cannot enforce that the selected address belongs to the
+same user.
+
+Recommended options:
+
+-   Keep the scalar and document application-level ownership validation;
+    or
+-   Add a relation to `UserAddress` and a composite ownership constraint
+    if stronger relational enforcement is required.
+
+Do not add a simple foreign key alone and assume it proves ownership. A
+normal FK proves that the address exists, not that it belongs to
+`OrderConfirmation.userId`.
+
+### 18.3 User/profile and allergen policy
+
+`UserProfile` has a single diet enum and default budget. `UserAllergen`
+stores free-form strings. The application must define one canonical
+allergen vocabulary and normalize case/whitespace at write time and
+query time.
+
+Do not silently map unknown allergen labels to a known label. Either
+reject unsupported labels or retain them as explicit custom values and
+ensure matching is consistent.
+
+### 18.4 Dish dietary classification
+
+`Dish.vegType` is a string while `UserProfile.diet` is an enum. This is
+acceptable only if the API maps source values to a documented canonical
+set, for example `veg`, `egg`, `nonveg`.
+
+Do not assume all dataset values match these examples. Verify
+`dataset/README.md`, `dishes.json`, and seed validation before enforcing
+a database enum or check constraint.
+
+### 18.5 Budget model
+
+The schema has both `UserProfile.defaultBudget` and `Cart.budgetLimit`.
+This is a sound separation:
+
+-   `defaultBudget` is the user's saved default.
+-   `budgetLimit` is an optional per-cart override.
+
+The API must define precedence. Recommended: use `Cart.budgetLimit` when
+present; otherwise use `UserProfile.defaultBudget`. If the default
+budget is a preference rather than a hard cap, the API must explicitly
+distinguish a warning from a hard rejection. Never silently raise the
+user's budget.
+
+### 18.6 High-value confirmation
+
+The schema does not currently store a separate high-value
+acknowledgement or threshold-confirmation flag. If orders above ₹2,000
+require an additional explicit acknowledgement, the order
+preview/confirmation flow must bind that acknowledgement to the same
+preview snapshot.
+
+Possible minimal addition:
+
+``` prisma
+model OrderConfirmation {
+  // Existing fields...
+  highValueAcknowledgedAt DateTime? @map("high_value_acknowledged_at") @db.Timestamptz(6)
+}
+```
+
+This field is only needed if the policy requires a separate
+acknowledgement step. An alternative is to issue a second confirmation
+record/token. The API must enforce the rule; adding a nullable column
+alone does not implement it.
+
+### 18.7 Historical order snapshots
+
+The current `OrderItem` preserves dish name, unit price, quantity, and
+line total. It does not preserve diet classification or allergen
+metadata at purchase time.
+
+If audit/support requirements need to show what dietary/allergen
+information was presented at purchase time, add a JSONB snapshot or
+explicit scalar fields. This should be a deliberate product/privacy
+decision because allergen information can change and source catalogue
+metadata may be corrected.
+
+### 18.8 Currency and totals
+
+`Cart.currency` and `Order.currency` use `CHAR(3)` and default to `INR`.
+Monetary values use PostgreSQL `DECIMAL(10,2)`, which is appropriate for
+this application's current currency model.
+
+`subtotal` and `total` currently exist separately. If delivery fees,
+taxes, discounts, or platform fees are introduced, model them explicitly
+rather than silently making `total` differ from `subtotal`.
+
+------------------------------------------------------------------------
+
+## 19. Recommended Indexes and Migration Work
+
+The supplied Prisma schema already defines many useful indexes. The
+following should be reviewed:
+
+  ---------------------------------------------------------------------------------------
+  Table                   Current index coverage  Recommendation
+  ----------------------- ----------------------- ---------------------------------------
+  `users`                 Unique email            Sufficient for login lookup
+
+  `user_profiles`         City                    Keep if city-based profile queries are
+                                                  used
+
+  `user_addresses`        User ID                 Add partial unique default-address
+                                                  index
+
+  `user_allergens`        Allergen                Composite PK starts with user ID;
+                                                  allergen index supports reverse lookup
+
+  `restaurants`           City/cuisine,           Appropriate for current catalog filters
+                          city/rating DESC,       
+                          city/isOpen             
+
+  `dishes`                Restaurant ID, price,   Consider `(restaurantId, isAvailable)`
+                          vegType/price,          if menu queries show need
+                          category/price          
+
+  `dish_allergens`        Allergen/dish ID        Good for allergen exclusion queries
+
+  `carts`                 User ID/status          Add partial unique active-cart index
+
+  `cart_items`            Unique cart/dish        Appropriate
+
+  `order_confirmations`   User ID/expiry, unique  Consider
+                          token hash              `(cartId, consumedAt, invalidatedAt)`
+                                                  if invalidation queries are frequent
+
+  `orders`                User/createdAt,         Appropriate
+                          status/createdAt        
+
+  `order_items`           Order ID                Appropriate
+
+  `order_events`          Order/createdAt         Appropriate
+  ---------------------------------------------------------------------------------------
+
+Do not add indexes solely because they appear in a design document. Use
+query plans and production-like data to validate additional indexes.
+
+------------------------------------------------------------------------
+
+## 20. Prisma Version, Generator and Migration Rules
+
+The supplied generator is:
+
+``` prisma
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+```
+
+This is not the legacy `prisma-client-js` generator. Keep the generator
+and output path consistent with the installed Prisma CLI/client version
+and the import paths used by the API and seed scripts.
+
+The schema uses:
+
+``` prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+```
+
+Verify this datasource configuration against the pinned Prisma major
+version. Prisma configuration conventions differ across major versions;
+do not mix Prisma 6 and Prisma 7 configuration examples.
+
+Required validation after any schema change:
+
+``` bash
+# Run from repository root or the API workspace as appropriate
+npx prisma format --schema apps/api/prisma/schema.prisma
+npx prisma validate --schema apps/api/prisma/schema.prisma
+npx prisma generate --schema apps/api/prisma/schema.prisma
+```
+
+Then create a migration from the API workspace using the project's
+existing migration workflow. Review generated SQL before applying it.
+Never use `db push` as a replacement for a committed migration in a
+shared or production database.
+
+After migration: - Verify the database schema matches the Prisma
+schema. - Run seed twice and confirm it is idempotent. - Confirm the
+expected restaurant/dish counts. - Run API integration tests against a
+disposable PostgreSQL database. - Test confirmation replay and
+concurrent confirmation attempts.
+
+------------------------------------------------------------------------
+
+## 21. Database Acceptance Checklist --- Updated
+
+-   [x] All core commerce and identity models are represented in the
+    supplied Prisma schema.
+-   [x] User profile supports all four required diet values.
+-   [x] User and dish allergens use normalized join tables.
+-   [x] Restaurant and dish source IDs are string primary keys.
+-   [x] Cart and order records are user-associated.
+-   [x] Cart items are unique per cart/dish pair.
+-   [x] Order items preserve purchase-time name and price.
+-   [x] Confirmation records store expiry, consumption, invalidation,
+    cart version and cart hash.
+-   [x] Order lifecycle includes cancellation.
+-   [ ] Enforce one active cart per user with a partial unique index.
+-   [ ] Enforce one default address per user with a partial unique
+    index.
+-   [ ] Add database CHECK constraints for numeric and coordinate
+    ranges.
+-   [ ] Decide whether `OrderConfirmation.addressId` needs a relational
+    FK/ownership constraint.
+-   [ ] Decide whether encrypted confirmation token storage is required
+    by the client flow.
+-   [ ] Define and enforce canonical `vegType` and allergen
+    vocabularies.
+-   [ ] Implement budget and high-value confirmation policy in API
+    logic.
+-   [ ] Verify dataset field mappings and seed counts.
+-   [ ] Validate schema and migrations against the exact pinned Prisma
+    version.
+-   [ ] Run migration, seed, integration and concurrency tests.
+
+------------------------------------------------------------------------
+
+## 22. Files Required to Complete Database Verification
+
+The Prisma schema and this design document are enough to perform a
+model-level review, but not enough to certify that the deployed
+database, migrations, seed data and dataset mappings are correct.
+
+For a complete verification, provide or confirm these files:
+
+1.  `apps/api/prisma/schema.prisma` --- exact current schema (the pasted
+    schema should be checked against the repository copy).
+2.  `apps/api/prisma/migrations/` --- all migration folders and
+    `migration_lock.toml`.
+3.  `apps/api/prisma/seed.ts` --- dataset import/upsert logic.
+4.  `dataset/README.md` --- authoritative field definitions and allowed
+    source values.
+5.  `apps/api/package.json` and root `package.json` --- exact Prisma
+    CLI/client versions and scripts.
+6.  `apps/api/prisma/prisma.config.ts` or root `prisma.config.ts`, if
+    present --- needed for Prisma versions/configuration that use it.
+7.  `dataset/restaurants.json` and `dataset/dishes.json` --- needed to
+    verify actual IDs, categories, `vegType`, allergens, spice values,
+    nullability and data ranges. These can be omitted if the dataset
+    README and seed validation already prove the mappings and counts.
+
+Do not upload `.env` files, database passwords, JWT secrets, API keys,
+or production database dumps.
+
+**Current verification boundary:** The Prisma model supplied in the
+conversation was compared with the uploaded design document. The
+migration history, live PostgreSQL schema, seed implementation and
+actual dataset values have not yet been inspected. Therefore, this
+document records the supplied Prisma model as the current baseline but
+does not claim that all database constraints exist in PostgreSQL or that
+migrations have been applied successfully.
+
+------------------------------------------------------------------------
+
+## 23. Final Database Design Status
+
+The original design is now updated to reflect the supplied Prisma
+schema. It should be treated as a hybrid document:
+
+-   Sections 1--15 describe the intended logical design and original
+    requirements.
+-   Sections 16--20 describe the current Prisma implementation and the
+    corrections still recommended.
+-   Sections 21--22 define what remains to be verified before the
+    database design can be marked complete.
+
+The most important outstanding database-level work is enforcing one
+active cart and one default address, adding range/positive-value checks,
+and verifying that migrations and seed data match the current Prisma
+schema.
+
+The next step is to inspect the migration history, seed script, dataset
+README and pinned Prisma version before making schema changes. This
+avoids creating duplicate or conflicting migrations and prevents
+breaking existing data.
+
+------------------------------------------------------------------------
+
+## 24. Migration, Seed and Dataset Verification (December 2026)
+
+This section records the additional review of the supplied files:
+
+- Current `schema.prisma`.
+- Five SQL migration files, in the order supplied.
+- `seed.ts`.
+- Dataset `README.md`.
+- API `package.json`.
+- `dishes.json`.
+
+This is a documentation and consistency review. It does not claim that a
+migration was applied to a live database or that the application test
+suite was executed.
+
+### 24.1 Migration sequence
+
+| Supplied migration | Change | Review result |
+|---|---|---|
+| `migration.sql` | Creates the initial enums, tables, indexes and foreign keys | Core relational structure is present. |
+| `migration(1).sql` | Adds nullable `order_confirmations.address_id` | Column exists; no foreign key is added. |
+| `migration(2).sql` | Adds nullable `users.name` | Consistent with the current Prisma model. |
+| `migration(3).sql` | Adds `DishCategory`, `dishes.category`, and category/price index | Consistent with the current Prisma model. |
+| `migration(4).sql` | Adds required `order_confirmations.encrypted_token` | Adds a non-null column without a default or backfill. Applying this to a non-empty table will fail. |
+
+The fifth migration contains a Prisma warning that the required column
+cannot be added without a default when the table is not empty. This is a
+migration safety observation, not a claim that the migration has failed
+in the user's environment.
+
+### 24.2 Prisma schema alignment
+
+The supplied Prisma schema uses the `prisma-client` generator and writes
+the generated client to `../generated/prisma`. The seed script imports
+`../generated/prisma/client`, which is consistent with that output path.
+The datasource is PostgreSQL and reads `DATABASE_URL` from the
+environment.
+
+The supplied schema contains 13 models and four enums:
+
+- Models: `User`, `UserProfile`, `UserAddress`, `UserAllergen`,
+  `Restaurant`, `Dish`, `DishAllergen`, `Cart`, `CartItem`,
+  `OrderConfirmation`, `Order`, `OrderItem`, and `OrderEvent`.
+- Enums: `UserDiet`, `CartStatus`, `OrderStatus`, and `DishCategory`.
+
+The initial migration creates the first three enums; the category enum
+is added by the later category migration. The subsequent migrations
+account for the `name`, `address_id`, `category`, and `encrypted_token`
+columns present in the current schema.
+
+`OrderConfirmation.addressId` is a nullable scalar UUID in Prisma and
+has no declared relation to `UserAddress`. The supplied SQL migration
+also adds the column without a foreign key. The current database model
+therefore does not enforce address referential integrity for this field.
+
+### 24.3 Database constraints represented
+
+The migrations include primary keys, the declared foreign keys, the
+unique user email, unique confirmation token hash, unique cart/dish
+pairs, and the indexes represented in the Prisma schema.
+
+The supplied migrations do not define database CHECK constraints for
+numeric ranges, coordinates, positive quantities, or ratings. They also
+do not define partial unique indexes for one active cart per user or one
+default address per user. These are recorded as absent from the supplied
+migration SQL; application-level validation may exist separately.
+
+### 24.4 Seed implementation
+
+The supplied seed script:
+
+- Loads `restaurants.json` and `dishes.json` from the dataset directory.
+- Removes a UTF-8 BOM before parsing JSON.
+- Requires exactly 120 restaurants and 3,000 dishes.
+- Checks duplicate restaurant IDs and duplicate dish IDs.
+- Checks that every dish references a restaurant in the loaded dataset.
+- Checks dish category membership and that allergens are arrays.
+- Upserts restaurants individually.
+- Upserts dishes in batches of 100 using Prisma transactions.
+- Replaces a dish's allergen rows on update.
+
+The validation does not explicitly check every numeric field or enforce
+a canonical `veg_type` vocabulary before database writes. Restaurant
+upserts and dish batches are not wrapped in one transaction covering the
+entire seed operation. The script does not delete database catalogue
+records that are absent from a later dataset version.
+
+### 24.5 Dataset README and dish data
+
+The README describes 120 restaurants across six cities and 3,000 dishes,
+with 25 dishes per restaurant. It documents `veg_type` values as `veg`,
+`egg`, and `nonveg`, and states a spice-level range of 1 to 5. It also
+warns that restaurant descriptions may contain prompt injections and
+must be treated as data rather than instructions.
+
+The uploaded `dishes.json` contains the `category` field, which is not
+listed in the README's dish-field description. The dataset includes
+`spice_level` values of 0 as well as values 1 through 5. The supplied
+seed validation accepts these values because it does not enforce the
+README's stated lower bound. Therefore, the README and dataset are not
+fully consistent on the spice-level range.
+
+The observed `veg_type` values in the supplied dish data are `veg`,
+`egg`, and `nonveg`, consistent with the README. The Prisma field is a
+string rather than an enum.
+
+### 24.6 API package information
+
+The supplied API `package.json` declares:
+
+- `@prisma/client`: `^6.19.3`.
+- `prisma`: `^6.19.3`.
+- Express: `^5.3.0`.
+- TypeScript: `^7.1.2`.
+- Vitest: `^5.1.2`.
+- MCP SDK: `^1.32.3`.
+
+The package defines `test`, `db:seed`, `dev`, and `eval` scripts. The
+uploaded package is the API package; root workspace configuration was
+not included in this review.
+
+### 24.7 Verification boundary
+
+The findings in this section are based on the supplied files. They do
+not establish the state of a live PostgreSQL database, the contents of
+its `_prisma_migrations` table, whether each migration has been applied,
+or whether the seed script and API tests pass in the user's environment.
+No database or application source files were changed as part of this
+review.
+
+------------------------------------------------------------------------
+
+## 25. Final Status
+
+The database design document now records both the logical design and the
+supplied implementation evidence from the Prisma schema, migration SQL,
+seed script, package configuration, dataset README, and dish dataset.
+
+The supplied Prisma schema and migration sequence are structurally
+consistent for the model additions reviewed. The migration that adds
+`encrypted_token` is unsafe for a non-empty confirmation table as
+written. `OrderConfirmation.addressId` has no database foreign key or
+Prisma relation. The supplied migrations do not include the partial
+unique indexes or range CHECK constraints discussed in earlier design
+sections. The dataset README also needs to be read alongside the actual
+dataset because its spice-level range description does not cover the
+observed zero values, and it omits the category field.
+
+This document is an audit record, not a migration patch or a claim of
+successful deployment. No corrective SQL or application changes are
+included.

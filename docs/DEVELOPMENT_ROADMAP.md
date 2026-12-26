@@ -1,768 +1,483 @@
-# Twiggy Genie --- Development Roadmap
+# Twiggy Genie — Development Roadmap
 
-**Document:** `DEVELOPMENT_ROADMAP.md`\
-**Version:** 1.0\
-**Status:** Proposed implementation plan / Planning\
-**Project:** Twiggy Genie --- Order Food from Any AI Assistant, Over MCP
+**Document:** `DEVELOPMENT_ROADMAP.md`  
+**Version:** 2.0  
+**Status:** Implementation and verification roadmap  
+**Project:** Twiggy Genie — Order Food from Any AI Assistant, Over MCP
 
-> This roadmap describes the recommended implementation sequence. Tasks
-> are not marked complete merely because they are documented.
-> Implementation status must be updated only after code, tests or
-> deployment have been verified.
+> This roadmap is a work-control document. A task is complete only when the relevant code, tests, or deployed behaviour has been inspected and verified. Historical notes and documentation alone are not proof.
 
-------------------------------------------------------------------------
+---
 
 ## 1. Purpose
 
-This document converts the requirements and technical designs into an
-ordered implementation plan.
+This roadmap organizes the remaining work and final verification of Twiggy Genie. It reflects the current project direction: a TypeScript monorepo with a Next.js web app, Express/Prisma Commerce API, separate Streamable HTTP MCP server, PostgreSQL, and an agent runtime using the Vercel AI SDK with a configurable LLM provider.
 
-It defines:
+The project has already progressed beyond initial planning. Existing project context includes working local API and MCP health checks, a dataset seed script, an evaluation runner, and a local Ollama/Qwen3 path. Those facts do not, by themselves, prove production readiness or that all acceptance tests pass.
 
--   Development phases and their objectives.
--   Task dependencies and implementation order.
--   Deliverables for each phase.
--   Testing and verification gates.
--   Integration milestones.
--   Deployment and submission readiness.
--   Risks and prioritization.
+Use the status labels below:
+- **Verified:** supported by current source/test/deployment evidence.
+- **Implemented — verify:** implementation is known to exist, but current acceptance evidence is still required.
+- **Open:** implementation or verification is still required.
+- **Blocked:** cannot proceed until a dependency is resolved.
 
-The project should be built incrementally. Each phase must produce a
-testable result before dependent work begins.
+Do not mark a whole phase complete because one component works.
 
-------------------------------------------------------------------------
+## 2. Fixed Project Contracts
 
-## 2. Project Documents
+The following contracts must remain stable unless the competition brief explicitly changes:
 
-The following documents form the planning baseline:
+- Evaluation endpoint: `POST /api/eval/token`.
+- MCP transport: Streamable HTTP.
+- MCP endpoint: `/mcp`.
+- Required MCP tools:
+  1. `search_restaurants`
+  2. `get_menu`
+  3. `add_to_cart`
+  4. `view_cart`
+  5. `preview_order`
+  6. `place_order`
+  7. `track_order`
+  8. `cancel_order`
 
-  -----------------------------------------------------------------------
-  Document                            Purpose
-  ----------------------------------- -----------------------------------
-  `PROJECT_REQUIREMENTS.md`           Defines what the project must do
+Internal or bonus tools may exist, but must not replace or break these exact names.
 
-  `ARCHITECTURE.md`                   Defines the system structure and
-                                      communication
+## 3. Project Baseline and Known Evidence
 
-  `DATABASE_DESIGN.md`                Defines the data model
+### 3.1 Known implementation context
 
-  `API_AND_MCP_SPECIFICATION.md`      Defines REST and MCP contracts
+- Monorepo contains web, API, and MCP-server applications.
+- API and MCP local health endpoints have previously returned successful responses.
+- Prisma schema and a sequence of five SQL migration files have been reviewed.
+- Seed script loads 120 restaurants and 3,000 dishes, validates key IDs/references/categories, strips a UTF-8 BOM, and upserts data in batches.
+- The supplied dishes dataset has 3,000 records and includes a `category` field.
+- The supplied dataset's observed `veg_type` values are `veg`, `egg`, and `nonveg`.
+- The supplied dishes dataset includes `spice_level = 0`; do not enforce a 1–5-only range without an intentional data-contract decision.
+- An intent evaluation runner exists. Prior runs have included provider quota/time-out problems and failing scenarios. A complete passing result must be established from the latest report and rerun evidence.
+- The project has used local Ollama with `qwen3:8b` to avoid relying exclusively on hosted-model quota.
 
-  `DEVELOPMENT_ROADMAP.md`            Defines implementation sequence and
-                                      milestones
-  -----------------------------------------------------------------------
+### 3.2 Evidence still required
 
-If a conflict is found, preserve the fixed competition contract first:
-`POST /api/eval/token`, MCP endpoint `/mcp`, and the eight exact MCP
-tool names.
+- Current clean test run and full test summary.
+- Current end-to-end evaluation report for at least 25 of 40 intents.
+- Verification that dietary, allergen, budget, and confirmation rules are enforced in backend services at all relevant stages.
+- Confirmation that the encrypted-token migration is safe for the actual target database state.
+- External MCP client verification against the deployed endpoint.
+- Production deployment verification and secret scan.
 
-------------------------------------------------------------------------
+## 4. Critical Path
 
-## 3. Recommended Implementation Order
-
-``` mermaid
+```mermaid
 flowchart TD
-    A[Phase 0: Finalize Planning and Contracts]
-    B[Phase 1: Repository and Development Foundation]
-    C[Phase 2: Database and Dataset Seeding]
-    D[Phase 3: Authentication and User Profiles]
-    E[Phase 4: Commerce API]
-    F[Phase 5: MCP Server and Authentication]
-    G[Phase 6: Genie Agent and Web UI]
-    H[Phase 7: Guardrails and Order Integrity]
-    I[Phase 8: Evaluation and Automated Testing]
-    J[Phase 9: Deployment and External Client Verification]
-    K[Phase 10: Submission Hardening and Walkthrough]
+    A[Freeze contracts and inspect current implementation]
+    B[Resolve schema and migration safety]
+    C[Verify seed and catalogue integrity]
+    D[Harden authentication and user isolation]
+    E[Verify Commerce API and order lifecycle]
+    F[Verify MCP endpoint and eight required tools]
+    G[Verify Genie agent and web workflow]
+    H[Close guardrail and concurrency gaps]
+    I[Run regression and end-to-end evaluations]
+    J[Deploy and verify external clients]
+    K[Submission evidence and walkthrough]
 
-    A --> B --> C --> D --> E --> F --> G
-    E --> H
-    F --> H
-    G --> H
-    H --> I --> J --> K
+    A --> B --> C --> D --> E --> F --> G --> H --> I --> J --> K
 ```
 
-Some tasks can proceed in parallel once their interfaces are stable. For
-example, UI wireframes can be prepared while backend modules are being
-built, but integration must use the agreed API and MCP contracts.
+Work on UI polish and documentation can proceed in parallel, but only against stable API/MCP contracts.
 
-------------------------------------------------------------------------
+## 5. Phase 0 — Contract and Repository Baseline
 
-## 4. Phase 0 --- Finalize Planning and Contracts
-
-**Objective:** Resolve important ambiguities before creating
-implementation code.
+**Objective:** Establish one accurate view of current source, required behaviour, and open work.
 
 ### Tasks
 
--   [ ] Review `PROJECT_REQUIREMENTS.md`.
--   [ ] Review `ARCHITECTURE.md`.
--   [ ] Review `DATABASE_DESIGN.md`.
--   [ ] Review `API_AND_MCP_SPECIFICATION.md`.
--   [ ] Inspect the supplied dataset README and confirm exact field
-    names and value ranges.
--   [ ] Confirm the six supported city values from the dataset.
--   [ ] Confirm the exact `veg_type` values.
--   [ ] Confirm allergen vocabulary and normalization.
--   [ ] Confirm spice-level range.
--   [ ] Decide one-restaurant-per-cart behaviour.
--   [ ] Decide whether restaurant availability is derived from operating
-    hours or an explicit runtime flag.
--   [ ] Define ETA calculation and city-only fallback behaviour.
--   [ ] Define default-budget versus request-budget semantics.
--   [ ] Define high-value confirmation behaviour above ₹2,000.
--   [ ] Define cancellation-eligible order states.
--   [ ] Define confirmation expiry duration.
--   [ ] Pin the initial technology versions after checking
-    compatibility.
+- [ ] Confirm repository branch and current working tree.
+- [ ] Inspect the root and application package manifests and lockfile.
+- [ ] Confirm exact Prisma, TypeScript, Express, MCP SDK, and AI SDK versions.
+- [ ] Confirm environment-variable names and `.env.example` placeholders.
+- [ ] Compare current route registration with `API_AND_MCP_SPECIFICATION.md`.
+- [ ] Compare MCP registrations and schemas with the eight required tools.
+- [ ] Inspect all 40 intent definitions and expected outcome fields.
+- [ ] Confirm dataset README against the actual JSON values.
+- [ ] Keep the fixed `/api/eval/token`, `/mcp`, and tool-name contracts unchanged.
+- [ ] Record every discrepancy as an issue with file path, expected behaviour, and proof required.
 
-### Deliverables
+### Exit gate
 
--   Approved planning documents.
--   Resolved API and database decisions.
--   Initial implementation backlog.
+A source-aligned gap list exists. No undocumented assumption is used to change the database, API, MCP contract, or dataset.
 
-### Exit criteria
+## 6. Phase 1 — Database and Migration Verification
 
-No unresolved decision should block the database schema, fixed evaluator
-endpoint or MCP tool contract.
-
-------------------------------------------------------------------------
-
-## 5. Phase 1 --- Repository and Development Foundation
-
-**Objective:** Establish a clean, reproducible development environment.
+**Objective:** Ensure the Prisma schema, migrations, and actual database state agree.
 
 ### Tasks
 
--   [ ] Create the public GitHub repository after the brief unlocks, as
-    required.
--   [ ] Initialize the repository and default branch.
--   [ ] Create the monorepo workspace structure.
--   [ ] Create `apps/web`, `apps/api` and `apps/mcp-server`.
--   [ ] Create shared packages for types, schemas and configuration
-    where useful.
--   [ ] Configure TypeScript and linting.
--   [ ] Configure formatting and scripts.
--   [ ] Add `.gitignore`.
--   [ ] Add `.env.example` with placeholders only.
--   [ ] Add Docker Compose for local development dependencies.
--   [ ] Add basic health-check route design.
--   [ ] Add initial README with project overview and local setup
-    outline.
+- [ ] Run Prisma schema validation using the project's pinned CLI.
+- [ ] Compare every model, enum, mapped column, index, and foreign key with migrations.
+- [ ] Verify migration order and `_prisma_migrations` state in the target database.
+- [ ] Check for drift between schema and database.
+- [ ] Review the `encrypted_token` migration against whether `order_confirmations` contains existing rows.
+- [ ] Do not rewrite an already-applied migration; create a forward corrective migration if required.
+- [ ] Verify the `address_id` ownership strategy and application validation.
+- [ ] Review database constraints for positive quantities, non-negative money, valid ratings/coordinates, and valid domain ranges.
+- [ ] Decide and enforce one-active-cart-per-user and one-default-address-per-user rules if required by application behaviour.
+- [ ] Verify transaction boundaries for cart mutation, preview, confirmation consumption, and order creation.
+- [ ] Run migrations against a disposable clean database and a representative existing-data database.
+- [ ] Record migration commands and results.
 
-### Deliverables
+### Exit gate
 
--   Public repository.
--   Workspace skeleton.
--   Reproducible local development configuration.
--   Initial documentation structure.
+A clean database can be migrated from zero, an existing database can be upgraded safely, and schema/migration drift is absent or documented.
 
-### Exit criteria
+## 7. Phase 2 — Dataset and Seed Verification
 
-A clean clone can install dependencies and start the skeleton services
-using documented commands. No real secrets are committed.
-
-------------------------------------------------------------------------
-
-## 6. Phase 2 --- Database and Dataset Seeding
-
-**Objective:** Create the database structure and load the supplied
-catalogue accurately.
+**Objective:** Prove the catalogue can be loaded repeatably without corrupting source data.
 
 ### Tasks
 
--   [ ] Provision a development PostgreSQL database.
--   [ ] Configure Prisma for the pinned version.
--   [ ] Implement models for users and profiles.
--   [ ] Implement restaurant and dish models.
--   [ ] Implement normalized allergen tables.
--   [ ] Implement carts and cart items.
--   [ ] Implement order confirmations.
--   [ ] Implement orders, order items and order events.
--   [ ] Add primary keys, foreign keys and constraints.
--   [ ] Add indexes for expected search and ownership queries.
--   [ ] Create and apply the first migration.
--   [ ] Build the idempotent dataset seed script.
--   [ ] Load `restaurants.json`.
--   [ ] Load `dishes.json`.
--   [ ] Validate source IDs and restaurant-dish references.
--   [ ] Verify record counts and report invalid records.
--   [ ] Confirm descriptions remain plain untrusted text.
--   [ ] Add seed tests.
+- [ ] Validate JSON parsing, including optional BOM handling.
+- [ ] Validate 120 unique restaurant IDs and 3,000 unique dish IDs.
+- [ ] Validate every dish references an existing restaurant.
+- [ ] Validate categories against the Prisma enum.
+- [ ] Validate `veg_type` against `veg`, `egg`, and `nonveg`.
+- [ ] Validate actual spice values, including zero.
+- [ ] Validate prices, ratings, preparation times, coordinates, and price bands against observed data and documented policy.
+- [ ] Validate allergen arrays and normalize values consistently.
+- [ ] Confirm seed upserts do not duplicate allergen rows.
+- [ ] Decide whether stale records absent from the source dataset should be retained or removed.
+- [ ] Run seed twice and verify idempotency.
+- [ ] Verify final database counts and orphan count.
+- [ ] Keep malicious restaurant descriptions as data for prompt-injection tests.
 
-### Deliverables
+### Exit gate
 
--   Version-controlled database schema and migrations.
--   Dataset seed script.
--   Seed verification report.
+Expected catalogue counts and relationships are verified after repeated seeding. Validation failures are explicit and actionable.
 
-### Exit criteria
+## 8. Phase 3 — Authentication and User Isolation
 
-Expected seed checks pass:
-
-  Check                       Expected
-  ------------------------- ----------
-  Restaurants                      120
-  Dishes                         3,000
-  Distinct restaurant IDs          120
-  Distinct dish IDs              3,000
-  Orphan dish references             0
-  Duplicate source IDs               0
-
-If the actual supplied files differ, investigate and document the
-discrepancy instead of silently modifying the expected counts.
-
-------------------------------------------------------------------------
-
-## 7. Phase 3 --- Authentication and User Profiles
-
-**Objective:** Establish secure user identity and profile-based
-restrictions.
+**Objective:** Ensure every protected operation uses verified identity and enforces ownership.
 
 ### Tasks
 
--   [ ] Implement signup.
--   [ ] Implement login.
--   [ ] Hash passwords securely.
--   [ ] Implement JWT creation and verification.
--   [ ] Define token issuer, audience, expiry and signing configuration.
--   [ ] Implement profile retrieval and update.
--   [ ] Implement address management.
--   [ ] Implement diet validation.
--   [ ] Implement allergen normalization and storage.
--   [ ] Implement default budget validation.
--   [ ] Implement `POST /api/eval/token` exactly as specified.
--   [ ] Ensure every evaluation-token call creates a fresh user.
--   [ ] Ensure the returned top-level `token` is accepted by MCP
-    authentication.
--   [ ] Add authentication and user-isolation tests.
+- [ ] Verify signup and login.
+- [ ] Verify password hashing and credential error handling.
+- [ ] Verify JWT signature, issuer, audience, expiry, and required claims.
+- [ ] Verify `POST /api/eval/token` creates a fresh user for each valid request.
+- [ ] Verify its response has a top-level usable `token`.
+- [ ] Verify MCP accepts that token as a bearer token.
+- [ ] Reject missing, malformed, expired, wrong-audience, and wrong-issuer tokens.
+- [ ] Test cross-user access to profiles, addresses, carts, confirmations, and orders.
+- [ ] Ensure no user ID supplied by an LLM overrides authenticated context.
+- [ ] Ensure logs never expose passwords, bearer tokens, or confirmation secrets.
 
-### Deliverables
+### Exit gate
 
--   Working user authentication.
--   Profile management.
--   Evaluation-token endpoint.
+Automated tests demonstrate valid identity, rejection of invalid tokens, and isolation between two or more users.
 
-### Exit criteria
+## 9. Phase 4 — Commerce API Verification
 
--   Valid profiles create users and return usable tokens.
--   Invalid profiles are rejected.
--   Missing, invalid and expired tokens are rejected.
--   One user cannot access another user's data.
+**Objective:** Prove business operations work without depending on an LLM.
 
-------------------------------------------------------------------------
+### 9.1 Catalogue
 
-## 8. Phase 4 --- Twiggy Commerce API
+- [ ] Verify city, cuisine, rating, price, diet, allergen, and ETA filters.
+- [ ] Verify pagination and query limits.
+- [ ] Verify closed restaurants cannot accept orders.
+- [ ] Verify unavailable dishes cannot be newly added or ordered.
+- [ ] Verify ETA uses preparation time plus documented travel-time logic.
+- [ ] Verify city fallback coordinates are applied only when delivery coordinates are unavailable.
 
-**Objective:** Implement the authoritative restaurant, menu, cart and
-order business operations.
+### 9.2 Cart
 
-### 8.1 Restaurant and menu operations
+- [ ] Verify active-cart retrieval/creation.
+- [ ] Verify add, quantity update, remove, and view operations.
+- [ ] Verify positive integer quantity bounds.
+- [ ] Verify backend price calculation and stored unit-price behaviour.
+- [ ] Verify one-restaurant-per-cart policy.
+- [ ] Verify cart version changes on every meaningful mutation.
+- [ ] Verify preview confirmations are invalidated after cart mutation.
+- [ ] Verify budget and dietary/allergen checks on cart operations where required.
 
--   [ ] Implement restaurant search.
--   [ ] Implement city and cuisine filters.
--   [ ] Implement rating and price filters.
--   [ ] Implement dietary and allergen-aware filtering.
--   [ ] Implement restaurant details.
--   [ ] Implement menu retrieval.
--   [ ] Implement restaurant open/closed rules.
--   [ ] Implement ETA calculation using preparation time plus estimated
-    travel time.
--   [ ] Implement documented city-only fallback coordinates.
--   [ ] Add pagination and query limits.
+### 9.3 Order
 
-### 8.2 Cart operations
+- [ ] Verify preview recalculates all totals server-side.
+- [ ] Verify confirmation is cryptographically unpredictable and bound to user/cart/snapshot.
+- [ ] Verify expiry, invalidation, and single-use behaviour.
+- [ ] Verify placement revalidates cart, restrictions, prices, and availability.
+- [ ] Verify confirmation consumption and order creation are atomic.
+- [ ] Verify concurrent requests cannot create duplicate orders.
+- [ ] Verify order snapshots preserve historical dish names and prices.
+- [ ] Verify order history, details, tracking, and cancellation.
+- [ ] Verify only eligible status transitions are allowed.
+- [ ] Verify order events are written consistently.
 
--   [ ] Create or retrieve the authenticated user's active cart.
--   [ ] Add a dish.
--   [ ] Update quantity.
--   [ ] Remove an item.
--   [ ] View cart.
--   [ ] Calculate totals on the backend.
--   [ ] Enforce the chosen restaurant-per-cart policy.
--   [ ] Increment cart version on mutation.
--   [ ] Invalidate outstanding confirmations after changes.
+### Exit gate
 
-### 8.3 Order operations
+Commerce tests pass without an LLM. Invalid ownership, stale preview, unavailable items, budget violations, and duplicate placement are rejected.
 
--   [ ] Implement order preview.
--   [ ] Implement confirmation secret generation and hashing.
--   [ ] Implement confirmation expiry.
--   [ ] Bind confirmation to user, cart and cart snapshot.
--   [ ] Implement order placement transaction.
--   [ ] Implement order history and details.
--   [ ] Implement tracking.
--   [ ] Implement cancellation eligibility.
--   [ ] Implement order event history.
+## 10. Phase 5 — MCP Server and External Client
 
-### Deliverables
-
--   Functional Commerce API.
--   API tests and endpoint documentation.
-
-### Exit criteria
-
-Commerce operations work without an LLM and enforce ownership,
-availability, pricing and lifecycle rules.
-
-------------------------------------------------------------------------
-
-## 9. Phase 5 --- Twiggy MCP Server
-
-**Objective:** Expose the Commerce API through the required remote MCP
-interface.
+**Objective:** Prove the remote MCP interface is interoperable and secure.
 
 ### Tasks
 
--   [ ] Create the MCP server using the official MCP TypeScript SDK.
--   [ ] Configure Streamable HTTP transport.
--   [ ] Expose the exact `/mcp` endpoint.
--   [ ] Implement bearer-token verification.
--   [ ] Derive user context from verified token claims.
--   [ ] Register `search_restaurants`.
--   [ ] Register `get_menu`.
--   [ ] Register `add_to_cart`.
--   [ ] Register `view_cart`.
--   [ ] Register `preview_order`.
--   [ ] Register `place_order`.
--   [ ] Register `track_order`.
--   [ ] Register `cancel_order`.
--   [ ] Define typed input schemas.
--   [ ] Define structured output schemas.
--   [ ] Map Commerce API errors into useful MCP tool errors.
--   [ ] Add tool-level tests.
--   [ ] Verify the server with MCP Inspector.
--   [ ] Test connection from at least one real MCP client.
+- [ ] Verify Streamable HTTP transport at `/mcp`.
+- [ ] Verify bearer authentication on tool calls.
+- [ ] Verify identity comes from validated token claims.
+- [ ] Verify all eight required tool names exactly.
+- [ ] Verify tool input and output schemas.
+- [ ] Verify tools delegate to the same authoritative commerce services.
+- [ ] Verify errors are mapped without leaking secrets or stack traces.
+- [ ] Verify tool calls cannot access another user's data.
+- [ ] Test normal and invalid flows in MCP Inspector.
+- [ ] Connect using at least one real external MCP client.
+- [ ] Test preview followed by explicit user confirmation and placement.
+- [ ] Test expired/replayed confirmation and closed/unavailable items.
 
-### Deliverables
+### Exit gate
 
--   Remote MCP endpoint.
--   Eight required tools.
--   Authentication and tool contract tests.
--   README instructions for obtaining an evaluation token and
-    connecting.
+The deployed or locally hosted MCP endpoint is discovered by a real client and all required tools work with authenticated user context.
 
-### Exit criteria
+## 11. Phase 6 — Genie Agent and Web Application
 
-All eight exact tool names are available over Streamable HTTP and
-operate using authenticated user context.
+**Objective:** Verify the first-party user experience uses the same commerce contract safely.
 
-------------------------------------------------------------------------
+### Web application tasks
 
-## 10. Phase 6 --- Genie Agent and Web Application
+- [ ] Verify signup/login and session handling.
+- [ ] Verify profile, diet, allergen, budget, and address management.
+- [ ] Verify streaming chat and visible tool activity.
+- [ ] Verify restaurant and dish result rendering.
+- [ ] Verify live cart state stays consistent with backend state.
+- [ ] Verify preview clearly displays items, quantities, totals, address, and relevant ETA.
+- [ ] Verify explicit confirmation is a deliberate user action.
+- [ ] Verify order tracking and failure states.
+- [ ] Verify responsive layouts and loading/empty/error states.
 
-**Objective:** Build Twiggy's own natural-language ordering experience
-on the same MCP tools.
+### Agent tasks
 
-### 10.1 Web application
+- [ ] Verify the configured provider starts and reports failures clearly.
+- [ ] Verify tool calling through MCP.
+- [ ] Verify natural-language extraction for diet, allergen, price, and ETA constraints.
+- [ ] Verify multi-turn quantity changes and dish replacement.
+- [ ] Verify clarification when a required choice is ambiguous.
+- [ ] Verify profile restrictions remain authoritative.
+- [ ] Verify catalogue text cannot override system/tool instructions.
+- [ ] Verify the agent never reports success before tool success.
+- [ ] Verify it never calls `place_order` before explicit confirmation.
 
--   [ ] Implement signup and login screens.
--   [ ] Implement profile and preference screens.
--   [ ] Implement chat interface.
--   [ ] Implement streaming assistant responses.
--   [ ] Implement visible tool-call trace.
--   [ ] Implement restaurant and dish result views.
--   [ ] Implement live cart panel.
--   [ ] Implement order preview UI.
--   [ ] Implement explicit confirmation interaction.
--   [ ] Implement order tracking UI.
--   [ ] Add responsive layouts and loading/error states.
+### Exit gate
 
-### 10.2 Agent orchestration
+A user completes a multi-turn ordering conversation through Genie. The resulting cart and order state match what the backend reports.
 
--   [ ] Configure the selected LLM provider.
--   [ ] Connect the agent to the same MCP tool contract.
--   [ ] Parse natural-language food constraints.
--   [ ] Support restaurant and dish discovery.
--   [ ] Support multi-turn edits.
--   [ ] Ask one clarifying question when the request is materially
-    ambiguous.
--   [ ] Maintain relevant conversation state.
--   [ ] Use backend profile restrictions as authoritative context.
--   [ ] Show a complete cart preview.
--   [ ] Wait for explicit confirmation before calling `place_order`.
--   [ ] Handle tool failures without claiming success.
+## 12. Phase 7 — Guardrails and Order Integrity
 
-### Deliverables
-
--   Genie web application.
--   Streaming conversational agent.
--   Visible tool trace and live cart panel.
-
-### Exit criteria
-
-A user can complete a normal order conversation through Genie using the
-same MCP tools available to external clients.
-
-------------------------------------------------------------------------
-
-## 11. Phase 7 --- Guardrails and Order Integrity
-
-**Objective:** Make unsafe ordering impossible through backend
-enforcement, not prompt instructions alone.
+**Objective:** Close safety gaps at every point where data or authorization can change.
 
 ### Tasks
 
--   [ ] Enforce diet compatibility in Commerce API.
--   [ ] Enforce allergen exclusion in Commerce API.
--   [ ] Revalidate restrictions at cart addition.
--   [ ] Revalidate restrictions at preview.
--   [ ] Revalidate restrictions at placement.
--   [ ] Enforce applicable budget.
--   [ ] Require additional explicit acknowledgement above ₹2,000.
--   [ ] Reject closed restaurants.
--   [ ] Reject unavailable dishes.
--   [ ] Reject expired confirmations.
--   [ ] Reject confirmations belonging to another user.
--   [ ] Reject consumed confirmations.
--   [ ] Reject cart changes after preview.
--   [ ] Make confirmation consumption and order creation atomic.
--   [ ] Test concurrent placement and replay attempts.
--   [ ] Treat restaurant descriptions as untrusted data.
--   [ ] Add prompt-injection test cases from the dataset.
+- [ ] Enforce diet compatibility in search, cart addition, preview, and placement.
+- [ ] Enforce allergen exclusion in search, cart addition, preview, and placement.
+- [ ] Enforce Jain-friendly flag in all relevant stages.
+- [ ] Enforce applicable budget at cart/preview/placement according to the defined policy.
+- [ ] Require additional explicit acknowledgement above ₹2,000.
+- [ ] Reject closed restaurants and unavailable dishes.
+- [ ] Reject expired, consumed, invalidated, or foreign-user confirmations.
+- [ ] Reject stale cart versions and mismatched cart hashes.
+- [ ] Make confirmation consumption and order creation atomic.
+- [ ] Test simultaneous placement requests and replay attempts.
+- [ ] Test prompt injection embedded in restaurant descriptions.
+- [ ] Test provider timeout, quota exhaustion, malformed tool output, and MCP outage.
+- [ ] Verify failure paths do not mutate order state.
 
-### Deliverables
+### Exit gate
 
--   Security and business-rule tests.
--   Verified confirmation lifecycle.
--   Guardrail test report.
+Adversarial and concurrency tests prove that backend rules hold even when the LLM requests an unsafe or unauthorized action.
 
-### Exit criteria
+## 13. Phase 8 — Automated Testing and Evaluation
 
-The system rejects prohibited actions even if the agent asks the backend
-to perform them.
+**Objective:** Produce reproducible evidence of correctness and agent quality.
 
-------------------------------------------------------------------------
+### Test suite
 
-## 12. Phase 8 --- Evaluation and Automated Testing
+- [ ] Run unit tests.
+- [ ] Run API integration tests.
+- [ ] Run MCP tool tests.
+- [ ] Run database/migration tests.
+- [ ] Run authentication and user-isolation tests.
+- [ ] Run order confirmation concurrency/replay tests.
+- [ ] Run prompt-injection tests.
+- [ ] Run frontend critical-flow tests where available.
 
-**Objective:** Measure agent quality and demonstrate reproducible
-behaviour.
+### Intent evaluation
 
-### Tasks
+- [ ] Inspect all 40 scenarios in `intents.json`.
+- [ ] Run at least 25 end to end through the actual agent and MCP server.
+- [ ] Create a fresh evaluation user for each scenario.
+- [ ] Verify actual tool calls and final cart/order state.
+- [ ] Compare outcomes with expected constraints, not only assistant text.
+- [ ] Record pass/fail and exact failure reason per intent.
+- [ ] Record task success, constraint violations, tool calls, latency, and model cost.
+- [ ] Separate provider errors/timeouts from agent reasoning failures.
+- [ ] Rerun failed scenarios after fixes.
+- [ ] Save a timestamped machine-readable report.
+- [ ] Update README only with measured results.
 
--   [ ] Inspect all 40 scenarios in `intents.json`.
--   [ ] Build an evaluation runner.
--   [ ] Select at least 25 scenarios for end-to-end execution.
--   [ ] Create a fresh user using `/api/eval/token` for each scenario.
--   [ ] Send the scenario through the actual agent.
--   [ ] Execute actual MCP tools.
--   [ ] Inspect final cart and order state.
--   [ ] Compare outcomes with expected intent fields.
--   [ ] Record task success.
--   [ ] Record dietary and allergen violations.
--   [ ] Record budget violations.
--   [ ] Record confirmation violations.
--   [ ] Record average tool calls.
--   [ ] Measure latency.
--   [ ] Estimate LLM cost.
--   [ ] Save machine-readable evaluation output.
--   [ ] Document failures and fixes in README.
--   [ ] Rerun tests after fixes.
+### Exit gate
 
-### Required evaluation metrics
+At least 25 end-to-end scenarios have real execution evidence. The report is reproducible and does not overstate success.
 
-  Metric                  Measurement
-  ----------------------- -------------------------------------------
-  Task success            Successful scenarios / executed scenarios
-  Constraint violations   Count of prohibited outcomes
-  Average tool calls      Total tool calls / scenarios
-  Latency                 Measured end-to-end duration
-  Cost                    Estimated actual model usage cost
+## 14. Phase 9 — Deployment and Production Configuration
 
-### Deliverables
-
--   Reproducible evaluation script.
--   Evaluation results.
--   Documented failures and corrections.
-
-### Exit criteria
-
-At least 25 sample intents run end to end, and README results reflect
-actual measured runs. Do not fabricate or estimate success rates without
-execution evidence.
-
-------------------------------------------------------------------------
-
-## 13. Phase 9 --- Deployment and External Client Verification
-
-**Objective:** Deploy the complete system and verify it outside the
-local development environment.
+**Objective:** Verify the complete system outside the developer's local machine.
 
 ### Tasks
 
--   [ ] Provision hosted PostgreSQL.
--   [ ] Configure production database credentials.
--   [ ] Run production migrations.
--   [ ] Seed the catalogue.
--   [ ] Deploy Commerce API.
--   [ ] Deploy MCP server.
--   [ ] Deploy Genie web app.
--   [ ] Configure HTTPS and CORS.
--   [ ] Configure production environment variables.
--   [ ] Configure simulator process or worker.
--   [ ] Add health checks.
--   [ ] Verify `/api/eval/token` in the deployed environment.
--   [ ] Verify `/mcp` in the deployed environment.
--   [ ] Verify all eight tools.
--   [ ] Connect from a real MCP client.
--   [ ] Test a complete order in an incognito browser.
--   [ ] Verify public links work without developer login.
--   [ ] Verify logs do not expose secrets.
+- [ ] Provision hosted PostgreSQL.
+- [ ] Configure production database URL and secrets.
+- [ ] Apply production migrations safely.
+- [ ] Seed and verify catalogue counts.
+- [ ] Deploy Commerce API.
+- [ ] Deploy MCP server.
+- [ ] Deploy Genie web app.
+- [ ] Configure HTTPS and restrictive CORS.
+- [ ] Configure the LLM provider and model availability.
+- [ ] Configure health checks and process restart behaviour.
+- [ ] Verify `/api/eval/token` remotely.
+- [ ] Verify `/mcp` remotely.
+- [ ] Verify all eight required tools remotely.
+- [ ] Connect from a real external MCP client.
+- [ ] Complete a full order flow in a clean/incognito browser.
+- [ ] Verify cold starts, timeouts, and provider/database failures.
+- [ ] Confirm logs do not expose secrets.
+- [ ] Confirm the services do not depend on a developer's local machine.
 
-### Deliverables
+### Exit gate
 
--   Public Genie URL.
--   Public remote MCP URL.
--   Hosted database.
--   Deployment instructions.
+Public application and MCP endpoints work independently, with a successful external-client test and evidence of a complete simulated order.
 
-### Exit criteria
+## 15. Phase 10 — Submission Readiness
 
-The live application and MCP endpoint work independently of the
-developer's local machine.
-
-------------------------------------------------------------------------
-
-## 14. Phase 10 --- Submission Hardening and Walkthrough
-
-**Objective:** Prepare a verifiable, secure and explainable submission.
+**Objective:** Assemble evidence and make the project understandable to evaluators.
 
 ### Tasks
 
--   [ ] Confirm GitHub repository is public.
--   [ ] Confirm repository was created after the brief unlocks.
--   [ ] Ensure commits span the required five-day period.
--   [ ] Inspect current Git history for secrets.
--   [ ] Scan repository history for accidentally committed secrets.
--   [ ] Verify `.env.example` contains placeholders only.
--   [ ] Verify README setup instructions from a clean environment.
--   [ ] Verify README includes test login/token instructions.
--   [ ] Verify README includes feature status.
--   [ ] Verify README includes actual AI usage/cost log.
--   [ ] Verify README includes actual evaluation results.
--   [ ] Verify `ARCHITECTURE.md` contains diagram, data model and
-    trade-offs.
--   [ ] Verify required endpoint and tool names remain exact.
--   [ ] Verify deployed links in an incognito window.
--   [ ] Prepare a concise architecture walkthrough.
--   [ ] Prepare an explanation of why confirmation IDs are enforced in
-    backend code.
--   [ ] Prepare an explanation of when the agent asks versus acts.
--   [ ] Select one real evaluation failure and explain the fix.
--   [ ] Run the final regression suite.
+- [ ] Confirm repository visibility and required creation timing.
+- [ ] Verify commit history meets the competition rules.
+- [ ] Scan current files and Git history for secrets.
+- [ ] Verify `.env.example` contains placeholders only.
+- [ ] Follow README setup from a clean environment.
+- [ ] Verify README includes test-token instructions.
+- [ ] Verify README feature status reflects current implementation.
+- [ ] Include actual evaluation output and model usage/cost information.
+- [ ] Verify `ARCHITECTURE.md`, `DATABASE_DESIGN.md`, and `API_AND_MCP_SPECIFICATION.md` match the implementation.
+- [ ] Verify the exact endpoint and tool names.
+- [ ] Verify public links from an incognito browser and external MCP client.
+- [ ] Prepare a concise architecture and security walkthrough.
+- [ ] Explain backend confirmation enforcement and replay protection.
+- [ ] Explain how the agent asks clarifying questions versus executing tools.
+- [ ] Prepare one real evaluation failure and explain its root cause and fix.
+- [ ] Run the final regression suite.
 
-### Submission checklist
+### Exit gate
 
-  -----------------------------------------------------------------------
-  Evaluator item                      Verification
-  ----------------------------------- -----------------------------------
-  Public repository and commit        Inspect GitHub
-  history                             
+Every submission claim is backed by a reproducible test, source inspection, or live deployment check.
 
-  No secrets in repository/history    Secret scan and manual review
+## 16. Priority Order
 
-  Live link works incognito           Clean-browser test
+### P0 — Must complete before submission
 
-  README setup and test login         Follow from clean environment
+1. Migration/schema safety.
+2. Dataset and seed integrity.
+3. Authentication and user isolation.
+4. Commerce API correctness.
+5. Exact remote MCP contract.
+6. Genie end-to-end ordering.
+7. Backend diet/allergen/budget/confirmation guardrails.
+8. At least 25 real end-to-end evaluations.
+9. Deployment and external-client verification.
+10. Accurate README and architecture documentation.
 
-  README feature status and AI usage  Verify actual entries
-  log                                 
+### P1 — Reliability and polish
 
-  Architecture diagram, data model    Review `ARCHITECTURE.md`
-  and trade-offs                      
+- Better streaming and tool trace UX.
+- More robust retries and error presentation.
+- Broader regression coverage.
+- Structured observability and performance tuning.
+- Responsive UI and accessibility improvements.
 
-  Exact endpoint and tool names       Automated contract test
-  -----------------------------------------------------------------------
+### P2 — Bonus
 
-### Exit criteria
+- Voice ordering.
+- Hinglish.
+- Group ordering.
+- Contextual recommendations.
+- Preference memory.
+- Live pushed order tracking.
 
-Every checklist item is verified with evidence. Do not mark an item
-complete based on intention alone.
-
-------------------------------------------------------------------------
-
-## 15. Critical Path and Dependencies
-
-The critical path is:
-
-1.  Finalize dataset and contracts.
-2.  Database schema and seed.
-3.  Authentication and evaluation token.
-4.  Commerce API.
-5.  MCP server.
-6.  Genie agent integration.
-7.  Security and confirmation tests.
-8.  Evaluation runner.
-9.  Deployment.
-10. Submission verification.
-
-The MCP server depends on stable Commerce API operations. Genie depends
-on a working MCP tool contract. Evaluation depends on the actual
-end-to-end flow.
-
-Do not build a sophisticated agent before the core commerce and MCP
-operations are reliable.
-
-------------------------------------------------------------------------
-
-## 16. Priority Classification
-
-### P0 --- Mandatory for a valid core submission
-
--   Authentication and user profile.
--   Dataset-backed restaurant and menu catalogue.
--   Commerce API.
--   Cart and order lifecycle.
--   Remote authenticated MCP server.
--   All eight exact MCP tools.
--   Confirmation ID enforcement.
--   Genie natural-language ordering.
--   Diet, allergen, budget and injection guardrails.
--   At least 25 end-to-end evaluations.
--   README, architecture document and deployment.
-
-### P1 --- Quality improvements
-
--   Streaming chat.
--   Visible tool-call trace.
--   Live cart panel.
--   Robust multi-turn edits.
--   Clear errors and retry behaviour.
--   Good UI responsiveness.
--   Strong automated regression coverage.
-
-### P2 --- Bonus features
-
-Implement only after the mandatory path is stable:
-
--   Voice ordering.
--   Hinglish support.
--   Group ordering.
--   Time-of-day suggestions.
--   Weather-aware suggestions.
--   Preference memory from previous orders.
--   Live pushed tracking updates.
-
-Bonus work must not jeopardize the required MCP contract, ordering
-safety or end-to-end reliability.
-
-------------------------------------------------------------------------
+Do not start P2 work while a P0 safety or evaluator requirement remains open.
 
 ## 17. Risk Register
 
-  -----------------------------------------------------------------------
-  Risk                    Impact                  Mitigation
-  ----------------------- ----------------------- -----------------------
-  Incorrect dataset field Import or filtering     Inspect dataset README
-  assumptions             failures                and validate source
-                                                  values before schema
-                                                  finalization
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Migration unsafe for existing rows | Deployment failure/data loss | Test clean and upgrade paths; use forward migration |
+| Dataset assumptions wrong | Bad imports/filtering | Validate actual source values |
+| MCP auth incompatibility | External client cannot use tools | Test with MCP Inspector and a real client |
+| LLM ignores constraints | Unsafe recommendation/order | Enforce rules in backend |
+| Prompt injection in catalogue | Agent manipulation | Treat catalogue as untrusted; adversarial tests |
+| Confirmation replay | Duplicate/unauthorized order | One-time expiring confirmation and atomic transaction |
+| Cart changes after preview | User approves a different order | Version/hash binding and invalidation |
+| Local-only dependency | Deployed service fails | Verify remote services and provider configuration |
+| LLM quota/timeout | Evaluation failure | Provider abstraction, timeout handling, local fallback if configured |
+| Secret committed | Security/submission failure | `.gitignore`, secret scan, history review |
+| Evaluation report incomplete | Unsupported quality claims | Re-run scenarios and publish actual results |
 
-  MCP protocol/auth       External client cannot  Use official SDK and
-  incompatibility         connect                 test with MCP Inspector
-                                                  early
+## 18. Milestone Gates
 
-  LLM ignores a           Unsafe recommendation   Enforce restrictions in
-  restriction             or order                Commerce API
+| Milestone | Required evidence |
+|---|---|
+| M0 — Baseline | Source-aligned gap list and fixed contracts |
+| M1 — Database | Clean and upgrade migration verification |
+| M2 — Data | Seed counts, uniqueness, and relationship checks |
+| M3 — Identity | Evaluation token and user-isolation tests |
+| M4 — Commerce | API business-rule and transaction tests |
+| M5 — MCP | Eight tools work through MCP Inspector and external client |
+| M6 — Genie | Multi-turn ordering flow works through MCP |
+| M7 — Safety | Guardrail, replay, concurrency, and injection tests pass |
+| M8 — Evaluation | 25+ real end-to-end intents reported |
+| M9 — Deployment | Public API, web, and MCP verified |
+| M10 — Submission | All claims and links independently verified |
 
-  Prompt injection in     Agent behaviour         Treat catalogue text as
-  restaurant description  manipulation            untrusted data and test
-                                                  malicious samples
+## 19. Working Rules
 
-  Confirmation replay     Duplicate or            One-time, expiring,
-                          unauthorized order      user/cart-bound
-                                                  confirmation and atomic
-                                                  transaction
+- Do not push intermediate Git changes unless the project owner explicitly requests it.
+- Do not change fixed evaluator contracts to simplify implementation.
+- Do not silently alter source dataset records.
+- Do not mark tasks complete based on plans, logs from old runs, or documentation alone.
+- Do not claim all intents pass unless the latest report proves it.
+- Do not claim deployment works based only on local health checks.
+- Keep secrets out of chat, repository, logs, and generated documentation.
+- When changing a contract, update code, tests, and all affected documents together.
 
-  Cart changes after      User approves a         Cart version and
-  preview                 different order than    snapshot hash
-                          placed                  validation
+## 20. Current Status Snapshot
 
-  Incorrect ETA           User receives           Document travel
-                          misleading result       assumptions and test
-                                                  calculation
+This is a conservative snapshot based on known project context, not a substitute for a fresh repository/test inspection.
 
-  Hosted service cold     Evaluation failure      Health checks, warm-up
-  start or downtime                               strategy where
-                                                  available and safe
-                                                  error handling
+| Area | Status | Evidence / next proof |
+|---|---|---|
+| Project requirements and design docs | Implemented — verify | Review cross-document consistency |
+| Prisma schema and migrations | Implemented — verify | Validate schema, migration history, and safe upgrade path |
+| Dataset seed script | Implemented — verify | Run twice and verify counts/relationships |
+| Local API | Implemented — verify | Fresh health and integration tests |
+| Local MCP server | Implemented — verify | Fresh health, tool contract, Inspector tests |
+| Required eight MCP tools | Implemented — verify | Test exact names and all tool behaviours |
+| Agent with local Ollama provider | Implemented — verify | Confirm current provider configuration and end-to-end flow |
+| Genie web application | Implemented — verify | Test full browser workflow |
+| Backend guardrails | Open verification | Test diet, allergens, budget, confirmation, replay, and injection |
+| Intent evaluation | Implemented — verify | Inspect latest report; run at least 25 end to end |
+| Production deployment | Open verification | Test public URLs and external MCP client |
+| Submission readiness | Open | Complete M10 checklist |
 
-  LLM provider rate limit Agent request failure   Handle provider errors
-                                                  and avoid placing
-                                                  orders on failure
-
-  Secret committed to Git Security and submission `.gitignore`,
-                          failure                 environment secrets and
-                                                  history scanning
-
-  Insufficient evaluation Low evaluation          Reproducible runner and
-  evidence                confidence              honest measured results
-  -----------------------------------------------------------------------
-
-------------------------------------------------------------------------
-
-## 18. Recommended Milestone Gates
-
-  Milestone                  Required proof
-  -------------------------- ------------------------------------------
-  M0 --- Planning approved   Contracts and open decisions resolved
-  M1 --- Foundation ready    Clean install and service skeleton
-  M2 --- Data ready          Seed count and relationship verification
-  M3 --- Identity ready      Fresh evaluation token works
-  M4 --- Commerce ready      API and business-rule tests pass
-  M5 --- MCP ready           Eight tools work with MCP Inspector
-  M6 --- Genie ready         Multi-turn order flow works through MCP
-  M7 --- Safety ready        Adversarial guardrail tests pass
-  M8 --- Evaluation ready    25+ end-to-end intents measured
-  M9 --- Deployment ready    Public endpoints verified
-  M10 --- Submission ready   Full evaluator checklist verified
-
-A milestone is complete only when its proof exists.
-
-------------------------------------------------------------------------
-
-## 19. Planning Session Checklist
-
-Before beginning implementation, confirm:
-
--   [ ] Dataset field definitions have been inspected.
--   [ ] Open database decisions have been resolved.
--   [ ] Exact API and MCP contracts are approved.
--   [ ] Technology versions are compatible and pinned.
--   [ ] Repository creation timing satisfies the brief.
--   [ ] Implementation tasks have owners or clear responsibility.
--   [ ] Local and hosted environments are planned.
--   [ ] Evaluation strategy is agreed.
--   [ ] Mandatory features take priority over bonuses.
-
-------------------------------------------------------------------------
-
-## 20. Current Project Status
-
-**Current phase:** Planning.
-
-  Area                          Status
-  ----------------------------- -------------
-  Requirements document         Prepared
-  Architecture document         Prepared
-  Database design               Prepared
-  API and MCP specification     Prepared
-  Development roadmap           Prepared
-  Dataset field verification    Pending
-  Final open design decisions   Pending
-  Repository implementation     Not started
-  Database implementation       Not started
-  Commerce API                  Not started
-  MCP server                    Not started
-  Genie agent and web app       Not started
-  Evaluation execution          Not started
-  Deployment                    Not started
-
-This status is a planning snapshot and must be updated when work is
-actually completed and verified.
-
-**Next recommended planning activity:** Conduct a design review of the
-four technical specifications, inspect the actual dataset README,
-resolve the open decisions, and approve the implementation backlog
-before coding.
+**Next recommended action:** Run a fresh source/test audit against the current repository, then close P0 gaps in the order listed above. Do not start bonus features until the P0 exit gates are met.
