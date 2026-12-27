@@ -25,7 +25,10 @@
   "workspaces": [
     "apps/web",
     "apps/api",
-    "apps/mcp-server",
-    "packages/shared"
-  ]
+    "apps/mcp-server"
+  ],
+  "overrides": {
+    "deepmerge-ts": "^8.0.0",
+    "effect": "^3.22.1"
+  }
 }

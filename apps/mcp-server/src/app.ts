@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Request, Response } from "express";
 
+import { env } from "./config/env.js";
 import { registerCatalogTools } from "./tools/catalog.tools.js";
 import { registerCartTools } from "./tools/cart.tools.js";
 import { registerOrderTools } from "./tools/order.tools.js";
@@ -15,8 +16,9 @@ const allowedOrigins = [
 
 export function createApp() {
   const app = createMcpExpressApp({
-    host: "127.0.0.1",
-  });
+  host: "0.0.0.0",
+  allowedHosts: [...new Set([env.ALLOWED_HOST, "127.0.0.1"])],
+});
 
   app.use(
     cors({

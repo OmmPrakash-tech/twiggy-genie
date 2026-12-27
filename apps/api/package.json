@@ -5,9 +5,12 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
+    "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "dev": "tsx watch src/index.ts",
-    "eval": "tsx scripts/evaluate-intents.ts"
+    "eval": "tsx scripts/evaluate-intents.ts",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "start": "node dist/src/index.js"
   },
   "keywords": [],
   "author": "",

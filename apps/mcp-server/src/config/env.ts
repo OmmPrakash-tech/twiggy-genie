@@ -3,6 +3,7 @@ import { z } from "zod";
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4001),
+  ALLOWED_HOST: z.string().min(1).default("localhost"),
   COMMERCE_API_URL: z.string().url(),
 });
 

@@ -5,6 +5,6 @@ import { createApp } from "./app.js";
 
 const app = createApp();
 
-app.listen(env.PORT, "127.0.0.1", () => {
+app.listen(env.PORT, "0.0.0.0", () => {
   console.log(`Twiggy Genie MCP server running on port ${env.PORT}`);
 });

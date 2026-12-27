@@ -4,6 +4,8 @@ import { z } from "zod";
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
 
+  WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
+
   LLM_PROVIDER: z.enum(["ollama", "gemini"]).default("gemini"),
 
   OLLAMA_BASE_URL: z.string().url().default("http://localhost:11434"),
@@ -24,7 +26,7 @@ const envSchema = z.object({
     .string()
     .regex(/^[a-fA-F0-9]{64}$/, "Must be a 32-byte hexadecimal key"),
 
-  GEMINI_API_KEY: z.string().min(1, "GEMINI_API_KEY is required"),
+  GEMINI_API_KEY: z.string().optional(),
 
   GEMINI_MODEL: z.string().min(1).default("gemini-4-hydrogen"),
 
@@ -40,6 +42,14 @@ if (!parsedEnv.success) {
     console.error(`- ${issue.path.join(".")}: ${issue.message}`);
   }
 
+  process.exit(1);
+}
+
+if (
+  parsedEnv.data.LLM_PROVIDER === "gemini" &&
+  !parsedEnv.data.GEMINI_API_KEY?.trim()
+) {
+  console.error("GEMINI_API_KEY is required when LLM_PROVIDER=gemini");
   process.exit(1);
 }
 

@@ -1,4 +1,5 @@
 ﻿import express from "express";
+import { env } from "./config/env.js";
 import { prisma } from "./config/prisma.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import profileRoutes from "./modules/profile/profile.routes.js";
@@ -13,7 +14,7 @@ import agentRoutes from "./modules/agent/agent.routes.js";
 export const app = express();
 
 const allowedOrigins = new Set([
-  "http://localhost:3000",
+  env.WEB_ORIGIN,
 ]);
 
 app.disable("x-powered-by");
