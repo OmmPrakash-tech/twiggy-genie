@@ -14,8 +14,10 @@
 
 <!-- Replace these placeholders only after the production deployment has been verified. -->
 
-**Live application:** `ADD_VERIFIED_PUBLIC_WEB_URL`  
-**MCP endpoint:** `ADD_VERIFIED_PUBLIC_MCP_BASE_URL` + `/mcp`  
+**Live application:** https://twiggy-genie-eta-sand.vercel.app
+
+**MCP endpoint:** https://twiggy-genie-mcp-y33f.onrender.com/mcp
+
 **Repository:** https://github.com/OmmPrakash-tech/twiggy-genie
 
 > **Submission note:** Do not submit with placeholder URLs. Verify the web app and MCP endpoint from a clean/incognito session before replacing them. A local URL is not a public demo URL.
